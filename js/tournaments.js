@@ -133,6 +133,19 @@
     "Cornfest Tournament (TBD 2027)": {
       tbd: true, cap: 22, unit: "teams", team: 2, format: "2-man (2 players per team)",
       note: "Date will be set by the board over winter — reserve your spot now."
+    },
+    // M&M Invitational 2027 placeholder. Still invite-only like 2026 (no
+    // cap / no public sign-up form), so the tournaments-page sign-up
+    // dropdown skips it — the row only exists so admin-tournaments.html
+    // can carry a 2027 M&M card and so the schedule can render it under
+    // "TBD 2027" once the board turns 2027 options on. If Daryl + the
+    // board decide to run M&M through the F&H site (vs. a dedicated
+    // mini-site), flip `format` to the real team format and add `cap`
+    // + `roles` to open sign-ups — same shape every other tournament
+    // uses.
+    "M&M Invitational (TBD 2027)": {
+      tbd: true, format: "invitational",
+      note: "By invite only — Daryl's event. Dates set after the board + Daryl confirm the 2027 plan."
     }
   };
   window.FH_TMETA = TMETA; // shared with the sign-up success/payment block
