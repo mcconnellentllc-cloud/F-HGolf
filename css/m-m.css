@@ -10,18 +10,30 @@
    as-is. */
 
 .mm-page {
-  --mm-lavender: #9178B5;        /* hospice awareness ribbon */
-  --mm-lavender-deep: #6D4F94;   /* for emphasis + links */
-  --mm-lavender-soft: #E4D8F0;   /* backgrounds + chips */
-  --mm-honey: #D4A24C;           /* warm gold accents */
-  --mm-honey-soft: #F5E6C8;      /* soft honey backgrounds */
-  --mm-cream: #FBF7EF;           /* page bg */
-  --mm-cream-2: #F3ECDC;         /* card bg */
+  /* Prairie / Earth-toned palette (Kyle, 2026-11): "men who work hard
+     memorializing those we have lost." Sage + wheat + cream read as
+     prairie grass, work boots, John Deere faded in the sun. Lavender
+     — the hospice-awareness ribbon color — survives only as the
+     ribbon icon and the memorial element, so the cause stays tied to
+     its official color without the whole site feeling "coastal."
+     The old lavender variable names are kept because they're used
+     across the stylesheet; their VALUES are what shifted. New sage
+     + wheat vars are added for the places that need the earth tone. */
+  --mm-lavender: #9178B5;        /* hospice awareness ribbon — ribbon icon + memorial ONLY */
+  --mm-lavender-deep: #6B7F5A;   /* primary / headlines / links → SAGE */
+  --mm-lavender-soft: #D9DCC9;   /* soft sage backgrounds + chips */
+  --mm-honey: #C89B4A;           /* wheat gold accents */
+  --mm-honey-soft: #F0E3C1;      /* soft wheat backgrounds */
+  --mm-cream: #F7F2E6;           /* page bg */
+  --mm-cream-2: #EFE8D5;         /* card bg */
   --mm-ivory: #FFFDF8;           /* clean cards */
-  --mm-silver: #E8E4DC;          /* memorial */
+  --mm-silver: #DED7C8;          /* memorial */
   --mm-ink: #3B2E26;             /* warm charcoal body */
   --mm-ink-soft: #6A5A4F;        /* muted body */
-  --mm-line: #E0D4C1;            /* hairlines */
+  --mm-line: #D9CFB9;            /* hairlines */
+  --mm-sage: #6B7F5A;            /* prairie sage — primary */
+  --mm-sage-deep: #4F5F43;       /* darker sage for strong emphasis */
+  --mm-wheat: #C89B4A;           /* wheat gold — alias of honey */
 
   margin: 0;
   background: var(--mm-cream);
@@ -199,12 +211,12 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   font-size: 0.86rem;
-  box-shadow: 0 4px 14px rgba(145,120,181,0.28);
+  box-shadow: 0 4px 14px rgba(107,127,90,0.28);
   transition: transform 0.15s, box-shadow 0.15s;
 }
 .mm-hero__cta:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(145,120,181,0.38);
+  box-shadow: 0 6px 20px rgba(107,127,90,0.38);
 }
 .mm-hero__alt {
   display: inline-block;
@@ -581,7 +593,7 @@
 .mm-gate__field input:focus {
   outline: none;
   border-color: var(--mm-lavender);
-  box-shadow: 0 0 0 3px rgba(145,120,181,0.2);
+  box-shadow: 0 0 0 3px rgba(107,127,90,0.2);
 }
 .mm-gate__btn {
   padding: 0.8rem 1.4rem;
