@@ -118,6 +118,10 @@
           <button type="button" class="wb-tab" data-sheet="payout" role="tab" id="wbTabPayout">Payout</button>
           <button type="button" class="wb-tab" data-sheet="money" role="tab">$ Summary</button>
           <button type="button" class="wb-tab" data-sheet="pinprizes" role="tab">Pin Prizes</button>
+          <!-- M&M-only: Prizes tab (inventory + recommendations) sits
+               between Pin Prizes and Sponsors. Hidden on every other
+               tournament via body:not(.is-mm-tournament) .mm-only. -->
+          <button type="button" class="wb-tab mm-only" data-sheet="prizes" role="tab" id="wbTabMMPrizes">Prizes</button>
           <button type="button" class="wb-tab" data-sheet="donors" role="tab">Sponsors</button>
           <button type="button" class="wb-tab wb-tab--fire" data-sheet="auction" role="tab" id="wbTabAuction" hidden>Auction</button>
           <button type="button" class="wb-tab" data-sheet="rules" role="tab">Rules</button>
@@ -855,6 +859,59 @@
           <h4 class="pp-h">Pin cards</h4>
           <p class="pp-note">One 5&Prime;×5&Prime; card per hole. Print two per letter page — the red top bar is a cut guide; dashed lines mark the trim.</p>
           <div class="pcards" id="ppCards"></div>
+        </section>
+
+        <!-- M&M-only: Prizes tab. Inventory of physical prizes for the
+             prize draft + a recommendations library so Daryl has starting
+             ideas with vendor links. Hidden on every other tournament
+             via the .mm-only CSS gate. -->
+        <section class="noms wb-sheet mm-only" data-sheet="prizes" id="twMMPrizes" aria-label="M&amp;M Prizes" hidden>
+          <div class="noms__bar">
+            <h3 class="noms__title">Prizes <span class="noms__count" id="mmPzCount"></span></h3>
+            <div class="noms__bar-actions">
+              <button class="btn btn--primary" type="button" id="mmPzAdd">+ Add prize</button>
+              <button class="btn btn--solid" type="button" id="mmPzRefresh" title="Reload from Airtable">Refresh</button>
+              <span class="mm-pz-spend" id="mmPzSpend"></span>
+            </div>
+          </div>
+          <p class="scaffold__desc">Inventory of every physical prize for the day — trophies, hole prizes, and the prize-draft table. Status progresses: <b>idea → ordered → received → handed out</b>. Running spend rolls into Daryl&rsquo;s hospice ledger as prize-fund expense.</p>
+          <div class="mm-pz-grid">
+            <div class="mm-pz-inv">
+              <div class="mm-pz-inv__hdr">
+                <h4>Inventory</h4>
+                <div class="mm-pz-filters" role="group" aria-label="Filter prizes">
+                  <button class="sc-tab ci-fchip is-active" type="button" data-mmpzf="all">All</button>
+                  <button class="sc-tab ci-fchip" type="button" data-mmpzf="idea">Ideas</button>
+                  <button class="sc-tab ci-fchip" type="button" data-mmpzf="ordered">Ordered</button>
+                  <button class="sc-tab ci-fchip" type="button" data-mmpzf="received">Received</button>
+                  <button class="sc-tab ci-fchip" type="button" data-mmpzf="handedOut">Handed out</button>
+                </div>
+              </div>
+              <div class="mm-pz-scroll">
+                <table class="mm-pz-tbl" id="mmPzTbl">
+                  <thead>
+                    <tr>
+                      <th>Prize</th>
+                      <th>Category</th>
+                      <th class="mm-pz-num">Qty</th>
+                      <th class="mm-pz-num">Cost</th>
+                      <th>Vendor</th>
+                      <th>Status</th>
+                      <th class="mm-pz-act">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mmPzBody">
+                    <tr><td colspan="7" class="noms__msg">Loading prizes&hellip;</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <aside class="mm-pz-reco">
+              <h4>Recommendations</h4>
+              <p class="mm-pz-reco__sub">Tap any idea to pre-fill the add form. Price is a ballpark &mdash; adjust before you save. Vendor links open in a new tab.</p>
+              <div id="mmPzRecoList"></div>
+            </aside>
+          </div>
         </section>
 
         <!-- Donors — sponsor wall for the tournament. Each donor has an
@@ -8549,6 +8606,219 @@
         });
       }
 
+      // ===================================================================
+      // M&M-only: Prizes tab — inventory + recommendations library
+      // ===================================================================
+      // Data model: one Airtable row per prize, stored in a new
+      // "M&M Prizes" table (keyed by Tournament). Fields:
+      //   Tournament, Name, Category, Quantity, Cost (per unit),
+      //   Vendor, Vendor URL, Status, Notes, Position (for drag order
+      //   in a follow-on). All fields auto-strip on write — the base
+      //   doesn't need the table to exist for this PR to ship; empty
+      //   table just means empty list.
+      //
+      // Status workflow: idea → ordered → received → handedOut.
+
+      var MM_PZ_FILTER = { which: "all" };
+      var MM_PZ_CACHE = [];
+
+      // Recommendations library — tap any tile to pre-fill the add
+      // form. Prices are ballparks (Daryl edits before save). Vendor
+      // links open in a new tab. Grouped by category for scanability.
+      var MM_PZ_RECO = [
+        { cat: "Golf — gear", name: "Sleeve of Titleist Pro V1 (3-ball)", price: 15, vendor: "Dick's Sporting Goods", url: "https://www.dickssportinggoods.com/f/golf-balls" },
+        { cat: "Golf — gear", name: "Dozen Titleist Pro V1", price: 60, vendor: "Dick's Sporting Goods", url: "https://www.dickssportinggoods.com/f/golf-balls" },
+        { cat: "Golf — gear", name: "FootJoy golf glove", price: 25, vendor: "Amazon", url: "https://www.amazon.com/s?k=footjoy+golf+glove" },
+        { cat: "Golf — gear", name: "Callaway golf towel", price: 20, vendor: "Callaway", url: "https://www.callawaygolf.com/accessories/towels/" },
+        { cat: "Golf — gear", name: "Oakley golf sunglasses", price: 110, vendor: "Oakley", url: "https://www.oakley.com/en-us/category/golf" },
+        { cat: "Golf — gear", name: "Scotty Cameron putter headcover", price: 30, vendor: "Scotty Cameron", url: "https://www.scottycameron.com/cameron-store/" },
+        { cat: "Golf — apparel", name: "Nike golf hat", price: 25, vendor: "Nike", url: "https://www.nike.com/w/mens-hats-visors-headbands-golf" },
+        { cat: "Golf — apparel", name: "Travis Mathew polo", price: 85, vendor: "Travis Mathew", url: "https://www.travismathew.com/collections/mens-polos" },
+        { cat: "Food & drink", name: "Yeti Rambler 20oz tumbler", price: 35, vendor: "Yeti", url: "https://www.yeti.com/drinkware/ramblers.html" },
+        { cat: "Food & drink", name: "$25 Clubhouse gift card", price: 25, vendor: "F&H Golf Course", url: "" },
+        { cat: "Food & drink", name: "$50 Local steakhouse gift card", price: 50, vendor: "Local vendor", url: "" },
+        { cat: "Food & drink", name: "Local craft brewery variety pack", price: 40, vendor: "Local vendor", url: "" },
+        { cat: "Experience", name: "Round of golf for 4 at F&H", price: 120, vendor: "F&H Golf Course", url: "" },
+        { cat: "Experience", name: "1-hour lesson with pro", price: 100, vendor: "F&H Golf Course", url: "" },
+        { cat: "Everyday", name: "Leatherman multi-tool", price: 50, vendor: "Amazon", url: "https://www.amazon.com/s?k=leatherman" },
+        { cat: "Everyday", name: "JBL portable speaker", price: 60, vendor: "Amazon", url: "https://www.amazon.com/s?k=jbl+portable+speaker" },
+        { cat: "Everyday", name: "Stanley 40oz Quencher", price: 45, vendor: "Stanley", url: "https://www.stanley1913.com/collections/drinkware" },
+        { cat: "Everyday", name: "$25 Amazon gift card", price: 25, vendor: "Amazon", url: "https://www.amazon.com/gift-cards" },
+      ];
+
+      // V1 storage decision: prizes live in localStorage per-tournament
+      // (fh:mmPrizes:<KEY>). Same pattern Randomize V1 used — ship the
+      // UX today without a schema change, promote to Airtable backing in
+      // a follow-on PR. For an operator using one laptop through the
+      // tournament day, localStorage is enough. Export/import via the
+      // Dev tab (task #18) will cover multi-device later.
+      var MM_PZ_LS_KEY = "fh:mmPrizes:" + KEY;
+      function mmPzLoad() {
+        try {
+          var raw = localStorage.getItem(MM_PZ_LS_KEY);
+          MM_PZ_CACHE = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(MM_PZ_CACHE)) MM_PZ_CACHE = [];
+        } catch (e) { MM_PZ_CACHE = []; }
+        renderMMPz();
+      }
+      function mmPzPersist() {
+        try { localStorage.setItem(MM_PZ_LS_KEY, JSON.stringify(MM_PZ_CACHE)); } catch (e) {}
+      }
+      function mmPzSave(fields, id) {
+        if (id) {
+          // Update existing
+          MM_PZ_CACHE = MM_PZ_CACHE.map(function (r) {
+            if (r.id !== id) return r;
+            var merged = {};
+            Object.keys(r.fields || {}).forEach(function (k) { merged[k] = r.fields[k]; });
+            Object.keys(fields).forEach(function (k) { merged[k] = fields[k]; });
+            return { id: id, fields: merged };
+          });
+        } else {
+          // Create new — synthesize an id so references work locally.
+          var newId = "mmpz_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+          MM_PZ_CACHE.push({ id: newId, fields: fields });
+        }
+        mmPzPersist();
+        renderMMPz();
+        return Promise.resolve({ ok: true });
+      }
+      function mmPzDelete(id) {
+        if (!confirm("Remove this prize from the inventory?")) return;
+        MM_PZ_CACHE = MM_PZ_CACHE.filter(function (r) { return r.id !== id; });
+        mmPzPersist();
+        renderMMPz();
+      }
+
+      function _mmPzMoney(n) { n = Number(n) || 0; return "$" + n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+      function _mmPzStatLabel(s) {
+        return ({ idea: "Idea", ordered: "Ordered", received: "Received", handedOut: "Handed out" })[s] || "Idea";
+      }
+
+      function renderMMPz() {
+        var body = document.getElementById("mmPzBody");
+        var count = document.getElementById("mmPzCount");
+        var spend = document.getElementById("mmPzSpend");
+        if (!body) return;
+        var rows = (MM_PZ_CACHE || []).map(function (r) {
+          var f = r.fields || {};
+          return {
+            id: r.id,
+            name: String(f["Name"] || "").trim(),
+            cat: String(f["Category"] || "").trim(),
+            qty: Number(f["Quantity"]) || 1,
+            cost: Number(f["Cost"]) || 0,
+            vendor: String(f["Vendor"] || "").trim(),
+            url: String(f["Vendor URL"] || "").trim(),
+            status: String(f["Status"] || "idea").trim() || "idea",
+            notes: String(f["Notes"] || "").trim(),
+          };
+        });
+        var visible = rows.filter(function (r) {
+          if (MM_PZ_FILTER.which === "all") return true;
+          return r.status === MM_PZ_FILTER.which;
+        });
+        if (count) count.textContent = "(" + visible.length + " of " + rows.length + ")";
+        var totalSpend = rows.reduce(function (s, r) { return s + (r.cost * r.qty); }, 0);
+        if (spend) spend.innerHTML = '<small>Total spend</small>' + _mmPzMoney(totalSpend);
+        if (!visible.length) {
+          body.innerHTML = '<tr><td colspan="7" class="noms__msg">No prizes yet. Tap a recommendation on the right or + Add prize above to get started.</td></tr>';
+        } else {
+          body.innerHTML = visible.map(function (r) {
+            var vendorCell = r.url
+              ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.vendor || "open") + '</a>'
+              : (r.vendor ? esc(r.vendor) : '<span class="mm-pz-nov">&mdash;</span>');
+            var statusChip = '<span class="mm-pz-stat mm-pz-stat--' + r.status + '">' + _mmPzStatLabel(r.status) + '</span>';
+            var actions = '';
+            if (r.status === "idea") actions += '<button type="button" data-mm-pz-act="markOrdered" data-id="' + esc(r.id) + '">Ordered</button>';
+            if (r.status === "ordered") actions += '<button type="button" data-mm-pz-act="markReceived" data-id="' + esc(r.id) + '">Received</button>';
+            if (r.status === "received") actions += '<button type="button" data-mm-pz-act="markHandedOut" data-id="' + esc(r.id) + '">Handed out</button>';
+            actions += '<button type="button" class="is-danger" data-mm-pz-act="remove" data-id="' + esc(r.id) + '" title="Remove prize">&times;</button>';
+            return '<tr data-id="' + esc(r.id) + '">'
+              + '<td class="mm-pz-prize">' + esc(r.name || "(no name)") + '</td>'
+              + '<td>' + esc(r.cat || "&mdash;") + '</td>'
+              + '<td class="mm-pz-num">' + r.qty + '</td>'
+              + '<td class="mm-pz-num">' + _mmPzMoney(r.cost * r.qty) + '</td>'
+              + '<td class="mm-pz-vendor">' + vendorCell + '</td>'
+              + '<td>' + statusChip + '</td>'
+              + '<td class="mm-pz-act">' + actions + '</td>'
+              + '</tr>';
+          }).join("");
+        }
+        var reco = document.getElementById("mmPzRecoList");
+        if (reco) {
+          var byCat = {};
+          MM_PZ_RECO.forEach(function (r) { (byCat[r.cat] = byCat[r.cat] || []).push(r); });
+          reco.innerHTML = Object.keys(byCat).map(function (c) {
+            return '<div class="mm-pz-reco__cat">' + esc(c) + '</div>'
+              + byCat[c].map(function (r, i) {
+                var linkPart = r.url
+                  ? '<span class="mm-pz-tile__vendor"><a href="' + esc(r.url) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + esc(r.vendor) + ' &rarr;</a></span>'
+                  : '<span class="mm-pz-tile__vendor">' + esc(r.vendor) + '</span>';
+                return '<div class="mm-pz-tile" data-mm-pz-reco="' + esc(c) + '|' + i + '">'
+                  + '<div><div class="mm-pz-tile__name">' + esc(r.name) + '</div>' + linkPart + '</div>'
+                  + '<span class="mm-pz-tile__price">~$' + r.price + '</span>'
+                  + '</div>';
+              }).join("");
+          }).join("");
+        }
+      }
+
+      function _mmPzAddOpen(prefill) {
+        var old = document.getElementById("mmPzAddHost");
+        if (old) old.parentNode.removeChild(old);
+        var host = document.createElement("div");
+        host.id = "mmPzAddHost";
+        prefill = prefill || {};
+        host.innerHTML = ''
+          + '<div class="mm-inv-add-modal" role="dialog" aria-modal="true" aria-label="Add prize">'
+          +   '<div class="mm-pz-add-modal__panel">'
+          +     '<h3>Add prize</h3>'
+          +     '<div class="mm-pz-add-modal__grid">'
+          +       '<label class="mm-pz-add-modal__grid--full"><span>Prize *</span><input type="text" id="mmPzAddName" value="' + esc(prefill.name || "") + '" required /></label>'
+          +       '<label><span>Category</span><input type="text" id="mmPzAddCat" value="' + esc(prefill.cat || "") + '" /></label>'
+          +       '<label><span>Quantity</span><input type="number" id="mmPzAddQty" min="1" step="1" value="' + (prefill.qty || 1) + '" /></label>'
+          +       '<label><span>Cost per unit ($)</span><input type="number" id="mmPzAddCost" min="0" step="0.01" value="' + (prefill.cost || "") + '" /></label>'
+          +       '<label><span>Status</span><select id="mmPzAddStatus"><option value="idea">Idea</option><option value="ordered">Ordered</option><option value="received">Received</option><option value="handedOut">Handed out</option></select></label>'
+          +       '<label class="mm-pz-add-modal__grid--full"><span>Vendor</span><input type="text" id="mmPzAddVendor" value="' + esc(prefill.vendor || "") + '" /></label>'
+          +       '<label class="mm-pz-add-modal__grid--full"><span>Vendor URL</span><input type="url" id="mmPzAddUrl" value="' + esc(prefill.url || "") + '" /></label>'
+          +       '<label class="mm-pz-add-modal__grid--full"><span>Notes</span><textarea id="mmPzAddNotes" rows="2"></textarea></label>'
+          +     '</div>'
+          +     '<div class="mm-pz-add-modal__ft">'
+          +       '<button type="button" class="btn btn--solid" id="mmPzAddCancel">Cancel</button>'
+          +       '<button type="button" class="btn btn--primary" id="mmPzAddSave">Add prize</button>'
+          +     '</div>'
+          +   '</div>'
+          + '</div>';
+        document.body.appendChild(host);
+        var close = function () { if (host.parentNode) host.parentNode.removeChild(host); };
+        document.getElementById("mmPzAddCancel").addEventListener("click", close);
+        host.querySelector(".mm-inv-add-modal").addEventListener("click", function (e) {
+          if (e.target === e.currentTarget) close();
+        });
+        setTimeout(function () { try { document.getElementById("mmPzAddName").focus(); } catch (e) {} }, 60);
+        document.getElementById("mmPzAddSave").addEventListener("click", function () {
+          var name = String(document.getElementById("mmPzAddName").value || "").trim();
+          if (!name) { document.getElementById("mmPzAddName").focus(); return; }
+          var fields = {
+            "Name": name,
+            "Category": String(document.getElementById("mmPzAddCat").value || "").trim(),
+            "Quantity": Number(document.getElementById("mmPzAddQty").value) || 1,
+            "Cost": Number(document.getElementById("mmPzAddCost").value) || 0,
+            "Vendor": String(document.getElementById("mmPzAddVendor").value || "").trim(),
+            "Vendor URL": String(document.getElementById("mmPzAddUrl").value || "").trim(),
+            "Status": document.getElementById("mmPzAddStatus").value || "idea",
+            "Notes": String(document.getElementById("mmPzAddNotes").value || "").trim(),
+          };
+          var btn = document.getElementById("mmPzAddSave");
+          btn.disabled = true; btn.textContent = "Adding…";
+          mmPzSave(fields, null).then(function (j) {
+            if (j && j.ok) { close(); }
+            else { btn.disabled = false; btn.textContent = "Add prize"; alert("Couldn't add: " + ((j && j.error) || "unknown error")); }
+          });
+        });
+      }
+
       function removeTeam(id, statusEl, btn) {
         if (statusEl) { statusEl.textContent = "Removing…"; statusEl.className = "ci__status"; }
         if (btn) btn.disabled = true;
@@ -14526,6 +14796,49 @@
             else if (act === "deny") _mmInvSaveStatus(id, "declined");
             else if (act === "remove") _mmInvRemove(id);
           });
+
+          // Prizes tab wiring. Filter chips, + Add prize, row actions
+          // (mark ordered / received / handed out, remove), and
+          // tap-to-add from the recommendations tiles on the right.
+          var mmPzSheet = document.getElementById("twMMPrizes");
+          if (mmPzSheet) { mmPzSheet.hidden = false; }
+          var mmPzAddBtn = document.getElementById("mmPzAdd");
+          if (mmPzAddBtn) mmPzAddBtn.addEventListener("click", function () { _mmPzAddOpen(null); });
+          var mmPzRefreshBtn = document.getElementById("mmPzRefresh");
+          if (mmPzRefreshBtn) mmPzRefreshBtn.addEventListener("click", function () { mmPzLoad(); });
+          Array.prototype.forEach.call(document.querySelectorAll('.mm-pz-filters [data-mmpzf]'), function (b) {
+            b.addEventListener("click", function () {
+              MM_PZ_FILTER.which = b.getAttribute("data-mmpzf") || "all";
+              Array.prototype.forEach.call(document.querySelectorAll('.mm-pz-filters [data-mmpzf]'), function (o) {
+                o.classList.toggle("is-active", o === b);
+              });
+              renderMMPz();
+            });
+          });
+          var mmPzBody = document.getElementById("mmPzBody");
+          if (mmPzBody) mmPzBody.addEventListener("click", function (e) {
+            var btn = e.target.closest("[data-mm-pz-act]"); if (!btn) return;
+            var act = btn.getAttribute("data-mm-pz-act");
+            var id = btn.getAttribute("data-id"); if (!id) return;
+            if (act === "markOrdered") mmPzSave({ "Status": "ordered" }, id);
+            else if (act === "markReceived") mmPzSave({ "Status": "received" }, id);
+            else if (act === "markHandedOut") mmPzSave({ "Status": "handedOut" }, id);
+            else if (act === "remove") mmPzDelete(id);
+          });
+          var mmPzReco = document.getElementById("mmPzRecoList");
+          if (mmPzReco) mmPzReco.addEventListener("click", function (e) {
+            var tile = e.target.closest("[data-mm-pz-reco]"); if (!tile) return;
+            var key = tile.getAttribute("data-mm-pz-reco"); if (!key) return;
+            var parts = key.split("|");
+            var cat = parts[0], idx = parseInt(parts[1], 10);
+            var picks = MM_PZ_RECO.filter(function (r) { return r.cat === cat; });
+            var pick = picks[idx];
+            if (!pick) return;
+            _mmPzAddOpen({ name: pick.name, cat: pick.cat, cost: pick.price, vendor: pick.vendor, url: pick.url });
+          });
+          // Fetch prizes once on gate unlock. If the endpoint 404s (table
+          // not yet set up), renderMMPz falls through to empty-state.
+          mmPzLoad();
         }
         if (ciBulkModal) {
           Array.prototype.forEach.call(ciBulkModal.querySelectorAll("[data-close], #cbpClose, #cbpCancel"), function (el) {

@@ -427,6 +427,59 @@ body:not(.is-mm-tournament) .mm-only { display: none !important; }
 .mm-inv-add-modal__panel input:focus { outline: none; border-color: #6B7F5A; box-shadow: 0 0 0 3px rgba(107,127,90,0.2); }
 .mm-inv-add-modal__ft { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
 .mm-inv-add-modal__ft .btn { padding: 0.5rem 1rem; font-size: 0.86rem; }
+
+/* M&M Prizes tab — inventory + recommendations side-by-side.
+   Gated by body.is-mm-tournament; invisible on non-M&M events. */
+.mm-pz-spend { color: #4F5F43; font-weight: 700; font-size: 0.95rem; margin-left: 0.6rem; font-family: var(--font-display); }
+.mm-pz-spend small { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; margin-right: 0.25rem; font-family: var(--font-body); }
+.mm-pz-grid { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; }
+@media (max-width: 960px) { .mm-pz-grid { grid-template-columns: 1fr; } }
+.mm-pz-inv, .mm-pz-reco { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; }
+.mm-pz-inv__hdr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+.mm-pz-inv h4, .mm-pz-reco h4 { color: #4F5F43; font-family: Fraunces, Georgia, serif; font-size: 1.05rem; margin: 0; }
+.mm-pz-filters { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.mm-pz-scroll { overflow-x: auto; }
+.mm-pz-tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 42rem; }
+.mm-pz-tbl th, .mm-pz-tbl td { padding: 0.45rem 0.65rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.mm-pz-tbl th { background: var(--paper-2); color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.mm-pz-tbl tbody tr:hover { background: #FBF7EF; }
+.mm-pz-tbl .mm-pz-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mm-pz-tbl .mm-pz-prize { font-weight: 700; color: var(--ink); }
+.mm-pz-tbl .mm-pz-vendor a { color: var(--primary-green); text-decoration: none; font-size: 0.86rem; }
+.mm-pz-tbl .mm-pz-vendor a:hover { text-decoration: underline; }
+.mm-pz-tbl .mm-pz-stat { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: var(--muted); white-space: nowrap; }
+.mm-pz-stat--idea { background: #9CA1A6; }
+.mm-pz-stat--ordered { background: #C89B4A; color: #3B2E26; }
+.mm-pz-stat--received { background: #6B7F5A; }
+.mm-pz-stat--handedOut { background: #1B5E20; }
+.mm-pz-tbl .mm-pz-act { white-space: nowrap; }
+.mm-pz-tbl .mm-pz-act button { font-size: 0.74rem; padding: 0.25rem 0.5rem; margin-right: 0.25rem; background: transparent; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; color: var(--ink); }
+.mm-pz-tbl .mm-pz-act button:hover { background: var(--paper-2); border-color: var(--primary-green); color: var(--primary-green); }
+.mm-pz-tbl .mm-pz-act button.is-danger:hover { border-color: #7A1A1A; color: #7A1A1A; }
+
+/* Recommendations panel — tap-to-add tiles grouped by category. */
+.mm-pz-reco__sub { color: var(--muted); font-size: 0.82rem; margin: 0.25rem 0 0.9rem; }
+.mm-pz-reco__cat { color: #C89B4A; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 0.9rem 0 0.4rem; }
+.mm-pz-reco__cat:first-child { margin-top: 0; }
+.mm-pz-tile { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.55rem 0.7rem; background: #FBF7EF; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 0.35rem; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.mm-pz-tile:hover { border-color: #6B7F5A; background: #F0E3C1; }
+.mm-pz-tile__name { font-weight: 700; color: var(--ink); font-size: 0.88rem; }
+.mm-pz-tile__price { font-variant-numeric: tabular-nums; color: #4F5F43; font-weight: 700; font-size: 0.82rem; white-space: nowrap; }
+.mm-pz-tile__vendor { display: block; color: var(--muted); font-size: 0.74rem; font-style: italic; margin-top: 0.1rem; }
+.mm-pz-tile__vendor a { color: var(--muted); text-decoration: none; }
+.mm-pz-tile__vendor a:hover { color: var(--primary-green); text-decoration: underline; }
+
+/* Add-prize modal — reuses invite-add modal's panel look, sized larger. */
+.mm-pz-add-modal__panel { background: #fff; border-radius: 12px; max-width: 32rem; width: 100%; padding: 1.4rem 1.6rem; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+.mm-pz-add-modal__panel h3 { margin: 0 0 1rem; color: #4F5F43; font-family: Fraunces, Georgia, serif; font-size: 1.2rem; font-weight: 500; }
+.mm-pz-add-modal__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-bottom: 0.7rem; }
+.mm-pz-add-modal__grid--full { grid-column: 1 / -1; }
+.mm-pz-add-modal__panel label { display: block; }
+.mm-pz-add-modal__panel label span { display: block; font-size: 0.72rem; color: var(--muted); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.2rem; }
+.mm-pz-add-modal__panel input, .mm-pz-add-modal__panel select, .mm-pz-add-modal__panel textarea { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 0.92rem; background: #fff; }
+.mm-pz-add-modal__panel input:focus, .mm-pz-add-modal__panel select:focus, .mm-pz-add-modal__panel textarea:focus { outline: none; border-color: #6B7F5A; box-shadow: 0 0 0 3px rgba(107,127,90,0.2); }
+.mm-pz-add-modal__ft { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
+.mm-pz-add-modal__ft .btn { padding: 0.5rem 1rem; font-size: 0.86rem; }
 .schedule__note { max-width: 640px; margin: 1.5rem auto 0; text-align: center; font-size: 0.85rem; color: var(--muted); }
 
 /* Player Card call-to-action on tournaments.html — brass accent
