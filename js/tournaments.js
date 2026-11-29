@@ -14,7 +14,13 @@
       // Mini-site lives at /m-m.html. The schedule row renders as a
       // link to it (see tournaments.html .schedule__mm), and any card
       // chip the shared renderer draws also points there.
-      card: { label: "Enter the M&M Site", href: "m-m.html" }
+      card: { label: "Enter the M&M Site", href: "m-m.html" },
+      // Staff-side: admin-tournaments.html's "Open →" button lands on
+      // the M&M staff hub (not the generic workbook) so the mini-site
+      // boundary stays intact. The hub's "Open Tournament Workbook"
+      // card gets the operator into the full admin from there.
+      adminHref: "m-m-staff.html?t=M%26M%20Invitational%20(May%2023)",
+      adminLabel: "Open M&M site"
     },
     "Haxtun Daycare (June 6)": { end: "2026-06-06", cap: 22, unit: "teams", team: 4, format: "4-person scramble", fee: "$400/team", note: "Little Sprouts Learning Center · lunch provided" },
     "John Everitt Memorial (June 13)": { end: "2026-06-13", cap: 22, unit: "teams", team: 4, format: "4-man scramble", note: "8th annual · proceeds fund course improvements" },
@@ -155,7 +161,9 @@
       tbd: true, team: 3,
       format: "3-person scramble · hospice fundraiser",
       note: "Invite only — Memorial Day Saturday, rain or shine. Request a spot through the M&M site.",
-      card: { label: "Enter the M&M Site", href: "m-m.html" }
+      card: { label: "Enter the M&M Site", href: "m-m.html" },
+      adminHref: "m-m-staff.html?t=M%26M%20Invitational%20(TBD%202027)",
+      adminLabel: "Open M&M site"
     }
   };
   window.FH_TMETA = TMETA; // shared with the sign-up success/payment block

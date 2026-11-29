@@ -1134,6 +1134,15 @@
             // window for invites has already closed.
             var invBtn = past ? ""
               : '<button type="button" class="btn btn--solid tm__btn tm-inv" data-key="' + esc(k) + '">Send invites</button>';
+            // Tournaments with their own mini-site (M&M) carry an
+            // `adminHref` on their TMETA entry pointing at a scoped staff
+            // hub. The "Open →" button honors that so clicking an M&M
+            // card lands in the M&M staff hub, not the generic workbook —
+            // the hub still has a "Open Tournament Workbook" chip for
+            // getting into the full admin. Everything else keeps the
+            // direct-to-workbook behavior.
+            var openHref = m.adminHref || ("tournament-admin.html?t=" + encodeURIComponent(k));
+            var openLabel = m.adminLabel || "Open";
             return '<article class="tm-card' + (past ? " is-past" : "") + '">'
               + '<div class="tm-card__head"><h4 class="tm-card__name">' + esc(info.name) + "</h4>"
               + (info.date ? '<span class="tm-card__date">' + esc(info.date) + "</span>" : "") + "</div>"
@@ -1142,7 +1151,7 @@
               + (past ? ' · <strong>Completed</strong>' : "") + "</p>"
               + '<div class="tm-card__chips"><span>Roster</span><span>Flights</span><span>Scorecards</span><span>Leaderboard</span></div>'
               + '<div class="tm-card__actions">'
-              + '<a class="btn btn--primary tm__btn" href="tournament-admin.html?t=' + encodeURIComponent(k) + '">Open &rarr;</a>'
+              + '<a class="btn btn--primary tm__btn" href="' + esc(openHref) + '">' + esc(openLabel) + ' &rarr;</a>'
               + mailBtn + invBtn + "</div></article>";
           }).join("");
           return '<div class="tm-year"><h4 class="tm-year__label">' + esc(y) + (y !== "Season-long" ? " Season" : "") + '</h4><div class="tm-grid">' + cards + "</div></div>";
