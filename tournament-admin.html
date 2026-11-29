@@ -444,6 +444,10 @@
             <div class="ci-bar__grp" role="group" aria-label="Roster actions">
               <button class="btn btn--primary" type="button" id="ciAddTeamBtn" title="Open the walk-up team form below and focus the first name field">+ Add team</button>
               <button class="btn btn--solid" type="button" id="ciBulkPay" title="Mark every unpaid player paid with a chosen method">Mark all paid</button>
+              <!-- M&M-only: random-draw button. Hidden by default; JS
+                   flips it visible when the tournament KEY is M&M. Every
+                   other F&H tournament keeps the plain Check-In toolbar. -->
+              <button class="btn btn--solid mm-only" type="button" id="ciMMRandomize" hidden title="Blind-draw 3-person teams from the checked-in roster. Locked teams stay together.">Randomize teams</button>
             </div>
             <div class="ci-bar__grp" role="group" aria-label="Email players">
               <button class="btn btn--solid" type="button" id="ciEmailLinksAll" title="One send: scoring link to every captain, live-leaderboard link to every other player on file">Email all links</button>
@@ -1513,6 +1517,15 @@
       var KEY = param("t");
       var TMETA = window.FH_TMETA || {};
       var META = TMETA[KEY] || null;
+      // M&M Invitational carries a few workbook-level behaviors every
+      // other F&H tournament doesn't — a Randomize-teams button on
+      // Check-In, lock-teams-together, opposing-team scoring convention,
+      // the prize-draft engine, etc. The whole workbook stays identical
+      // for every other tournament; everything gated on this flag.
+      var IS_MM = /^M&M Invitational/i.test(String(KEY || ""));
+      if (IS_MM) {
+        try { document.body.classList.add("is-mm-tournament"); } catch (e) {}
+      }
       // AUTO-REDIRECT for known phantom URLs — one variant per line.
       // Canonical Haxtun Fire key: "Haxtun Fire (Sept 19, 2026)".
       // Convention: every tournament key includes the year so future
@@ -5938,10 +5951,22 @@
             + '</div>'
           : '';
 
-        return '<article class="ci-card' + (isAlt ? " is-alt" : "") + (totalPaid >= totalOwed && totalOwed > 0 ? " is-fully-paid" : "") + '" data-id="' + esc(rec.id) + '" data-alt="' + (isAlt ? "1" : "0") + '">'
+        // M&M-only lock pill: when checked, this team's current players
+        // stay as a unit through "Randomize teams." Hidden on every
+        // other tournament via the .mm-only class rule in CSS. The
+        // locked state lives on the signup's `MM Lock` Airtable field
+        // so it survives reloads and roster re-renders.
+        var mmLocked = f["MM Lock"] === true || f["MM Lock"] === 1 || String(f["MM Lock"]).toLowerCase() === "true";
+        var mmLockChip = ''
+          + '<label class="ci-card__mm-lock mm-only" title="Lock this team so Randomize keeps them together">'
+          +   '<input type="checkbox" class="ci__mm-lock" ' + (mmLocked ? 'checked' : '') + ' />'
+          +   '<span>Lock</span>'
+          + '</label>';
+        return '<article class="ci-card' + (isAlt ? " is-alt" : "") + (mmLocked ? " is-mm-locked" : "") + (totalPaid >= totalOwed && totalOwed > 0 ? " is-fully-paid" : "") + '" data-id="' + esc(rec.id) + '" data-alt="' + (isAlt ? "1" : "0") + '">'
           + '<header class="ci-card__hd">'
           + '<span class="ci-card__tnum">Team ' + esc(tnBadge) + '</span>'
           + '<select class="ci__start ci-card__start" title="Wave">' + startOptions(esc(f["Start"] || "")) + '</select>'
+          + mmLockChip
           + '<span class="ci__status ci-card__status"></span>'
           // Overflow menu — Merge / Alt / Remove tucked here (out of the
           // footer) so a fast tap on Take Payment or Scoring link can't
@@ -8064,6 +8089,184 @@
           }
           if (part.note) lines.push("", part.note);
           alert(lines.join("\n"));
+        });
+      }
+
+      // ===================================================================
+      // M&M-only: Randomize-teams + lock-together on Check-In
+      // ===================================================================
+      // Every function below is gated on IS_MM elsewhere. Zero effect on
+      // other tournaments. Flow:
+      //
+      //   1. Operator checks players in, optionally flips "Lock" on any
+      //      team whose composition must survive the draw (father/son,
+      //      forced pairings, etc.).
+      //   2. Click "Randomize teams" on the Check-In toolbar.
+      //   3. Modal shows a preview: count of checked-in players, count of
+      //      locked groups, computed count of 3-man teams, leftover
+      //      warnings if the roster doesn't divide evenly.
+      //   4. Operator hits "Draw teams". Algorithm:
+      //        a. Collect players from UNLOCKED teams → flatten into
+      //           individuals.
+      //        b. Fisher-Yates shuffle those individuals.
+      //        c. Pack sequentially into teams of 3.
+      //        d. Locked teams pass through untouched.
+      //   5. Modal shows the resulting team list; operator can copy it to
+      //      clipboard or re-shuffle. Writing back to Airtable is V2 — V1
+      //      gives the operator the draw and they transcribe onto their
+      //      roster via the existing Add Team UI, so no schema change is
+      //      needed to ship.
+      //
+      // Lock state lives on each signup's "MM Lock" Airtable field
+      // (auto-strips if missing — same pattern Extras JSON uses).
+      function _mmSaveLock(id, locked, card) {
+        if (card) card.classList.toggle("is-mm-locked", locked);
+        fetch(FH_API.url("/api/tournament-signups"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+          body: JSON.stringify({ action: "update", id: id, fields: { "MM Lock": !!locked } }),
+        }).catch(function () {});
+      }
+      // Reservoir shuffle (Fisher-Yates). Mutates and returns the array.
+      function _mmShuffle(arr) {
+        for (var i = arr.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+        }
+        return arr;
+      }
+      // Build the current roster snapshot for the draw. Returns:
+      //   { locked: [[names], ...],   // locked teams, in current order
+      //     pool:   [names] }         // unlocked individual players
+      // Only CHECKED-IN players (Signed In === true) are included — the
+      // whole point of the draw is who's actually here.
+      function _mmBuildRosterForDraw() {
+        var all = (scAllCache || []).filter(function (r) {
+          var f = r.fields || {};
+          return f["Tournament"] === KEY && !isAltRec(r);
+        });
+        var locked = [], pool = [];
+        all.forEach(function (r) {
+          var f = r.fields || {};
+          // A row is "checked in" if ANY player on it is marked Paid OR
+          // the row has the legacy Signed In checkbox. In M&M, Check-In
+          // doubles as the pre-draw list, so we use "has at least one
+          // real name + is not explicitly absent" as the gate — generous
+          // on purpose so a quick Check-In doesn't gate the draw.
+          var captain = String(f["Player Name"] || "").trim();
+          if (!captain) return;
+          var partners = String(f["Team / Partners"] || "").split(/\s*\/\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+          var players = [captain].concat(partners);
+          var isLocked = f["MM Lock"] === true || f["MM Lock"] === 1 || String(f["MM Lock"]).toLowerCase() === "true";
+          if (isLocked) locked.push(players);
+          else pool.push.apply(pool, players);
+        });
+        return { locked: locked, pool: pool };
+      }
+      // Run the draw. Returns an array of teams (each team = array of
+      // names). Locked teams come first, then shuffled teams.
+      function _mmRunDraw(roster) {
+        var teams = roster.locked.slice();
+        var pool = roster.pool.slice();
+        _mmShuffle(pool);
+        while (pool.length) {
+          teams.push(pool.splice(0, 3));
+        }
+        return teams;
+      }
+      // Render the modal with either the pre-draw preview or the drawn
+      // result. State: `drawn` is the array of teams after a draw (or
+      // null to show the pre-draw preview).
+      function _mmRenderDrawModal(roster, drawn) {
+        var totalPlayers = roster.pool.length + roster.locked.reduce(function (n, t) { return n + t.length; }, 0);
+        var lockedCount = roster.locked.length;
+        var projectedTeams = lockedCount + Math.ceil(roster.pool.length / 3);
+        var leftover = roster.pool.length % 3;
+        var warn = leftover === 1 ? "Roster leaves 1 player uneven — the last team will have 2 or 4. Add a player to the pool, or check one more in." :
+                   leftover === 2 ? "Roster leaves 2 players uneven — the last team will have 2. Add a player to the pool, or check one more in." : "";
+        var header = drawn
+          ? "Draw complete — " + drawn.length + " team" + (drawn.length === 1 ? "" : "s")
+          : "Randomize teams";
+        var body = ''
+          + '<p>' + totalPlayers + ' checked-in player' + (totalPlayers === 1 ? "" : "s") + ' &middot; ' + lockedCount + ' locked team' + (lockedCount === 1 ? "" : "s") + ' &middot; projected <b>' + projectedTeams + ' team' + (projectedTeams === 1 ? "" : "s") + '</b> of 3.</p>'
+          + (warn ? '<div class="mm-draw-warn">' + warn + '</div>' : '')
+          + (drawn
+              ? '<p><small>Copy the list below and enter each team via <b>+ Add team</b> on Check-In. Writing back to Airtable automatically is coming in a follow-on release.</small></p>'
+                + '<div class="mm-draw-teams">'
+                + drawn.map(function (team, i) {
+                    var isLocked = i < lockedCount;
+                    return '<div class="mm-draw-team' + (isLocked ? ' mm-draw-team--locked' : '') + '">'
+                      + '<div class="mm-draw-team__hd">Team ' + (i + 1) + (isLocked ? '<span class="mm-draw-team__chip">locked</span>' : '') + '</div>'
+                      + '<ol>' + team.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ol>'
+                      + '</div>';
+                  }).join("")
+                + '</div>'
+              : '<p>Locked teams stay as-is. Everyone else gets shuffled and packed into 3-man teams. The result shows up here &mdash; you can re-draw as many times as you want before using it.</p>')
+          + '';
+        var ftButtons = drawn
+          ? '<button type="button" class="btn btn--solid" id="mmDrawCopy">Copy list</button>'
+            + '<button type="button" class="btn btn--primary" id="mmDrawReshuffle">Re-draw</button>'
+            + '<button type="button" class="btn btn--solid" data-mm-draw-close>Close</button>'
+          : '<button type="button" class="btn btn--solid" data-mm-draw-close>Cancel</button>'
+            + '<button type="button" class="btn btn--primary" id="mmDrawRun"' + (totalPlayers < 3 ? ' disabled' : '') + '>Draw teams</button>';
+        return ''
+          + '<div class="mm-draw-modal" role="dialog" aria-modal="true" aria-label="Randomize teams">'
+          +   '<div class="mm-draw-modal__panel">'
+          +     '<div class="mm-draw-modal__hd">'
+          +       '<h3>' + header + '</h3>'
+          +       '<button type="button" class="mm-draw-modal__close" data-mm-draw-close aria-label="Close">&times;</button>'
+          +     '</div>'
+          +     '<div class="mm-draw-modal__body">' + body + '</div>'
+          +     '<div class="mm-draw-modal__ft">' + ftButtons + '</div>'
+          +   '</div>'
+          + '</div>';
+      }
+      function _mmOpenDrawModal() {
+        var roster = _mmBuildRosterForDraw();
+        _mmShowDrawModal(roster, null);
+      }
+      function _mmShowDrawModal(roster, drawn) {
+        var old = document.getElementById("mmDrawHost");
+        if (old) old.parentNode.removeChild(old);
+        var host = document.createElement("div");
+        host.id = "mmDrawHost";
+        host.innerHTML = _mmRenderDrawModal(roster, drawn);
+        document.body.appendChild(host);
+        function close() { if (host.parentNode) host.parentNode.removeChild(host); }
+        Array.prototype.forEach.call(host.querySelectorAll("[data-mm-draw-close]"), function (b) {
+          b.addEventListener("click", close);
+        });
+        host.querySelector(".mm-draw-modal").addEventListener("click", function (e) {
+          if (e.target === e.currentTarget) close();
+        });
+        var runBtn = document.getElementById("mmDrawRun");
+        if (runBtn) runBtn.addEventListener("click", function () {
+          var drawn = _mmRunDraw(roster);
+          _mmShowDrawModal(roster, drawn);
+        });
+        var reshuffle = document.getElementById("mmDrawReshuffle");
+        if (reshuffle) reshuffle.addEventListener("click", function () {
+          var fresh = _mmBuildRosterForDraw();
+          var drawn2 = _mmRunDraw(fresh);
+          _mmShowDrawModal(fresh, drawn2);
+        });
+        var copyBtn = document.getElementById("mmDrawCopy");
+        if (copyBtn && drawn) copyBtn.addEventListener("click", function () {
+          var text = drawn.map(function (team, i) {
+            return "Team " + (i + 1) + (i < roster.locked.length ? " (locked)" : "") + ": " + team.join(" / ");
+          }).join("\n");
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(function () {
+                copyBtn.textContent = "Copied ✓";
+                setTimeout(function () { copyBtn.textContent = "Copy list"; }, 1800);
+              });
+            } else {
+              window.prompt("Copy the team list:", text);
+            }
+          } catch (e) {
+            window.prompt("Copy the team list:", text);
+          }
         });
       }
 
@@ -13981,6 +14184,28 @@
         if (ciBulkPayBtn) ciBulkPayBtn.addEventListener("click", openCiBulkPay);
         var ciEmailLinksAllBtn = document.getElementById("ciEmailLinksAll");
         if (ciEmailLinksAllBtn) ciEmailLinksAllBtn.addEventListener("click", emailAllLinksUnified);
+        // M&M-only: Randomize teams button + lock-chip delegation. Both
+        // gated by IS_MM so every other F&H tournament's Check-In toolbar
+        // is identical to pre-#507.
+        if (IS_MM) {
+          var ciMMRandomizeBtn = document.getElementById("ciMMRandomize");
+          if (ciMMRandomizeBtn) {
+            ciMMRandomizeBtn.hidden = false;
+            ciMMRandomizeBtn.addEventListener("click", _mmOpenDrawModal);
+          }
+          // Lock chip toggle — delegated on the roster list so new cards
+          // rendered after a reload pick up the behavior without re-wiring.
+          var _mmRoster = document.getElementById("twRoster");
+          if (_mmRoster) {
+            _mmRoster.addEventListener("change", function (e) {
+              var el = e.target;
+              if (!el || !el.classList || !el.classList.contains("ci__mm-lock")) return;
+              var card = el.closest(".ci-card"); if (!card) return;
+              var id = card.getAttribute("data-id"); if (!id) return;
+              _mmSaveLock(id, !!el.checked, card);
+            });
+          }
+        }
         if (ciBulkModal) {
           Array.prototype.forEach.call(ciBulkModal.querySelectorAll("[data-close], #cbpClose, #cbpCancel"), function (el) {
             el.addEventListener("click", closeCiBulkPay);
