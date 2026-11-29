@@ -188,9 +188,9 @@
 
               <fieldset class="fmt-set">
                 <legend>Identity &amp; schedule</legend>
-                <label class="fmt-row fmt-row--req"><span>Display name</span><input type="text" name="Name" placeholder="Founder's Tournament" /></label>
+                <label class="fmt-row fmt-row--req"><span>Display name</span><input type="text" name="Name" /></label>
                 <label class="fmt-row"><span>Blurb</span><textarea name="Blurb" rows="2" placeholder="One line the public sees on the shareable card."></textarea></label>
-                <label class="fmt-row fmt-row--req"><span>Location</span><input type="text" name="Location" placeholder="F&amp;H Golf Course" /></label>
+                <label class="fmt-row fmt-row--req"><span>Location</span><input type="text" name="Location" /></label>
                 <div class="fmt-grid">
                   <label class="fmt-row fmt-row--req"><span>Start date</span><input type="date" name="Start Date" /></label>
                   <label class="fmt-row"><span>Start time (public display)</span><input type="text" name="Start Time Display" placeholder="9:00 AM shotgun" /></label>
@@ -386,7 +386,7 @@
             <div class="fmt-step" data-step="5" role="tabpanel">
               <fieldset class="fmt-set">
                 <legend>Public highlights</legend>
-                <label class="fmt-row"><span>Advertising bullets (one per line)</span><textarea id="fmtHighlightsText" rows="4" placeholder="Lunch Included&#10;Breakfast Burritos provided by Haxtun JHS Volleyball&#10;$500 in prizes per flight"></textarea></label>
+                <label class="fmt-row"><span>Advertising bullets (one per line)</span><textarea id="fmtHighlightsText" rows="4"></textarea></label>
                 <p class="fmt-note">Rendered as a bullet list on the shareable public card. One line = one highlight. Keep each line short — this is advertising copy.</p>
                 <input type="hidden" name="Highlights" id="fmtHighlightsJson" />
               </fieldset>
@@ -426,7 +426,7 @@
             <p class="fmt-note" style="margin:0 0 0.65rem 0;">Send a helper a link that opens THIS tournament workbook (Check-In, Pairings, Scores, Leaderboard, $ Summary) without the Staff Portal password. Scoped to this tournament only — they can't wander into another one.</p>
             <div class="fmt-grid" style="grid-template-columns:2fr 1fr auto;gap:0.5rem;align-items:end;">
               <label class="fmt-row" style="margin:0;"><span>Recipient email</span><input type="email" id="fmtStaffEmail" maxlength="200" placeholder="staff@example.com" /></label>
-              <label class="fmt-row" style="margin:0;"><span>Their name (optional)</span><input type="text" id="fmtStaffName" maxlength="120" placeholder="e.g. Chris" /></label>
+              <label class="fmt-row" style="margin:0;"><span>Their name (optional)</span><input type="text" id="fmtStaffName" maxlength="120" /></label>
               <button type="button" class="btn btn--primary" id="fmtStaffSend" style="height:2.35rem;align-self:end;">Send link</button>
             </div>
             <p class="fmt-note" id="fmtStaffMsg" role="status" aria-live="polite" style="margin:0.5rem 0 0 0;"></p>
@@ -828,9 +828,9 @@
           <!-- 1. Prize pool -->
           <div id="ppPool" class="pp-pool">
             <form id="ppAddForm" class="pp-add" autocomplete="off">
-              <label class="pp-add__field"><span>Prize</span><input type="text" id="ppAddPrize" maxlength="120" required placeholder="e.g. Sleeve of Titleists" /></label>
-              <label class="pp-add__field"><span>Sponsor</span><input type="text" id="ppAddSponsor" maxlength="120" placeholder="e.g. Acme Feed &amp; Seed" /></label>
-              <label class="pp-add__field"><span>Donated by</span><input type="text" id="ppAddDonor" maxlength="120" placeholder="e.g. John Doe" /></label>
+              <label class="pp-add__field"><span>Prize</span><input type="text" id="ppAddPrize" maxlength="120" required /></label>
+              <label class="pp-add__field"><span>Sponsor</span><input type="text" id="ppAddSponsor" maxlength="120" /></label>
+              <label class="pp-add__field"><span>Donated by</span><input type="text" id="ppAddDonor" maxlength="120" /></label>
               <label class="pp-add__field"><span>Photo (optional)</span><input type="file" id="ppAddPhoto" accept="image/*" /></label>
               <div class="pp-add__preview" id="ppAddPreview" aria-hidden="true"></div>
               <button type="submit" class="btn btn--primary" id="ppAddSubmit">Add prize</button>
@@ -873,10 +873,10 @@
           <p class="scaffold__desc">Add each sponsor once with a logo, a name, and a short thank-you. The list shows up on the public tournament recap so players see who made the day possible.</p>
 
           <form id="dnAddForm" class="dn-add" autocomplete="off">
-            <label class="dn-add__field dn-add__field--name"><span>Sponsor name *</span><input type="text" id="dnAddName" maxlength="120" required placeholder="e.g. Haxtun Volunteer Fire Dept." /></label>
+            <label class="dn-add__field dn-add__field--name"><span>Sponsor name *</span><input type="text" id="dnAddName" maxlength="120" required /></label>
             <label class="dn-add__field dn-add__field--tier"><span>Tier</span><select id="dnAddTier"><option value="">— Other (custom) —</option></select></label>
-            <label class="dn-add__field dn-add__field--amount"><span>Amount or item</span><input type="text" id="dnAddAmount" maxlength="60" placeholder="e.g. $50, or &lsquo;Sleeve of Titleists&rsquo;" /></label>
-            <label class="dn-add__field dn-add__field--thanks"><span>Thank-you note</span><input type="text" id="dnAddThanks" maxlength="200" placeholder="e.g. Serving our community for over 100 years" /></label>
+            <label class="dn-add__field dn-add__field--amount"><span>Amount or item</span><input type="text" id="dnAddAmount" maxlength="60" /></label>
+            <label class="dn-add__field dn-add__field--thanks"><span>Thank-you note</span><input type="text" id="dnAddThanks" maxlength="200" /></label>
             <label class="dn-add__field dn-add__field--contact"><span>Contact / donated by</span><input type="text" id="dnAddContact" maxlength="160" placeholder="Contact name &mdash; phone number" /></label>
             <label class="dn-add__field dn-add__field--paid dn-add__field--chk"><input type="checkbox" id="dnAddPaid" /><span>Paid</span></label>
             <!-- type="text", not "url" — the browser's URL validator
@@ -884,7 +884,7 @@
                  the form. Our _dnNormalizeUrl helper prepends https://
                  on save + on render, so bare hostnames are the norm and
                  must be allowed through submission. -->
-            <label class="dn-add__field dn-add__field--website"><span>Website (optional)</span><input type="text" id="dnAddWebsite" maxlength="240" placeholder="e.g. haxtunfire.org" inputmode="url" autocapitalize="off" spellcheck="false" /></label>
+            <label class="dn-add__field dn-add__field--website"><span>Website (optional)</span><input type="text" id="dnAddWebsite" maxlength="240" inputmode="url" autocapitalize="off" spellcheck="false" /></label>
             <label class="dn-add__field dn-add__field--logo">
               <span>Logo (optional)</span>
               <div class="dn-add__logo-row">
@@ -928,8 +928,8 @@
           <!-- 1. Add item -->
           <h4 class="au-h">Add an item</h4>
           <form id="auAddForm" class="au-add" autocomplete="off">
-            <label class="au-add__field au-add__field--name"><span>Item *</span><input type="text" id="auAddName" maxlength="120" required placeholder="e.g. Signed golf bag" /></label>
-            <label class="au-add__field"><span>Donor</span><input type="text" id="auAddDonor" maxlength="120" placeholder="e.g. Haxtun Fire Dept." /></label>
+            <label class="au-add__field au-add__field--name"><span>Item *</span><input type="text" id="auAddName" maxlength="120" required /></label>
+            <label class="au-add__field"><span>Donor</span><input type="text" id="auAddDonor" maxlength="120" /></label>
             <label class="au-add__field au-add__field--floor"><span>Floor $</span><input type="number" id="auAddFloor" min="0" step="1" placeholder="0" /></label>
             <label class="au-add__field au-add__field--desc"><span>Description</span><input type="text" id="auAddDesc" maxlength="240" placeholder="Short blurb shown on the item card" /></label>
             <label class="au-add__field au-add__field--photo"><span>Photos (optional &mdash; up to 5)</span><input type="file" id="auAddPhoto" accept="image/*" multiple /></label>
@@ -1323,7 +1323,7 @@
         <div class="pm-row">
           <label class="pm-field">
             <span>Phone</span>
-            <input type="tel" id="pmPhone" autocomplete="tel" inputmode="tel" placeholder="(970) 555-1234" maxlength="14" />
+            <input type="tel" id="pmPhone" autocomplete="tel" inputmode="tel" maxlength="14" />
           </label>
           <label class="pm-field">
             <span>Email</span>
@@ -3655,7 +3655,7 @@
             + (c.contact ? '<p class="pcard__donor">Donated by ' + esc(c.contact) + '</p>' : '')
             + '<div class="pcard__space"></div>'
             + '<div class="pcard__tools">'
-            +   '<label>Contest<input type="text" class="pp-tool-contest" data-ci="' + ci + '" value="' + esc(c.contest) + '" placeholder="e.g. Closest to the Pin" /></label>'
+            +   '<label>Contest<input type="text" class="pp-tool-contest" data-ci="' + ci + '" value="' + esc(c.contest) + '" /></label>'
             +   '<label>Prize on this hole<select class="pp-tool-prize" data-ci="' + ci + '"><option value="-1">— none —</option>' + options + '</select></label>'
             +   '<label>Sponsor override<input type="text" class="pp-tool-sponsor" data-ci="' + ci + '" value="' + esc(c.sponsor) + '" placeholder="Override sponsor" /></label>'
             +   '<label>Donor override<input type="text" class="pp-tool-donor" data-ci="' + ci + '" value="' + esc(c.contact) + '" placeholder="Override donor" /></label>'

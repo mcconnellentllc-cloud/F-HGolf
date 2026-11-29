@@ -44,6 +44,19 @@
 
 html { scroll-behavior: smooth; scroll-padding-top: var(--nav-height); }
 
+/* Placeholders must read as hints, not as filled-in values. Earlier
+   feedback from Kyle: "the boxes are 'prefilled in' — leave them all
+   blank so people know they have to fill them in." We stripped the
+   example-value placeholders ("e.g. Haxtun...", "Founder's Tournament",
+   "F&H Golf Course", etc.) and now style every remaining placeholder
+   so a glance tells you "this box is empty." Italic + a distinctly
+   lighter gray that contrasts with real input text. Each vendor prefix
+   lives on its own selector because combined selectors are a no-op in
+   browsers that don't recognize one of the prefixes. */
+input::placeholder, textarea::placeholder { color: #a9a4a0; font-style: italic; opacity: 1; }
+input:-ms-input-placeholder, textarea:-ms-input-placeholder { color: #a9a4a0; font-style: italic; }
+input::-ms-input-placeholder, textarea::-ms-input-placeholder { color: #a9a4a0; font-style: italic; }
+
 body {
   font-family: var(--font-body);
   color: var(--ink);
