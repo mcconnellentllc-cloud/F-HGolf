@@ -917,12 +917,26 @@ table.pairings { width: 100%; border-collapse: collapse; font-family: var(--font
 .tw-tag { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 800; color: #fff; background: var(--red); border-radius: 999px; padding: 0.15rem 0.55rem; vertical-align: middle; }
 
 /* ===================== Staff: tournament check-in & money ===================== */
+/* Check-In toolbar groups — roster writes, outgoing sends, and page
+   utilities each sit in their own .ci-bar__grp, with a subtle rule
+   between them so a busy toolbar reads at a glance. The ghost-style
+   auxiliary group (Card payment page, Refresh) sits to the right and
+   wraps below first on narrow widths. */
+.ci-bar .ci-bar__grp { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-right: 0.75rem; margin-right: 0.25rem; border-right: 1px solid var(--line); }
+.ci-bar .ci-bar__grp:last-child { border-right: none; padding-right: 0; margin-right: 0; }
+.ci-bar .ci-bar__grp--aux { margin-left: auto; }
+.ci-bar .ci-bar__grp--aux .btn { font-size: 0.86rem; padding: 0.4rem 0.75rem; }
+@media (max-width: 720px) {
+  .ci-bar .ci-bar__grp { border-right: none; padding-right: 0; margin-right: 0; }
+  .ci-bar .ci-bar__grp--aux { margin-left: 0; }
+}
 .checkin-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
 .checkin-fee { max-width: 150px; }
 .checkin-summary { font-size: 1.05rem; color: var(--ink); flex: 1 1 auto; }
 .checkin-summary strong { color: var(--primary-green); }
 .checkin-add { margin-bottom: 1rem; background: var(--paper-2); border-radius: 10px; padding: 0.6rem 0.9rem; }
 .checkin-add summary { cursor: pointer; font-weight: 700; color: var(--primary-green); }
+.checkin-add summary small { color: var(--muted); font-weight: 400; font-size: 0.85em; margin-left: 0.4rem; }
 .checkin-add__row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.7rem; }
 .checkin-add__row input { flex: 1 1 150px; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .checkin-add__msg { font-size: 0.85rem; color: var(--muted); margin-top: 0.4rem; display: inline-block; }

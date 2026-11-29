@@ -432,23 +432,35 @@
 
         <!-- Check-in & money (live from sign-ups) -->
         <section class="noms wb-sheet" data-sheet="check" aria-label="Check-in and payment">
-          <div class="noms__bar">
+          <div class="noms__bar ci-bar">
             <h3 class="noms__title">Check-in &amp; Money <span class="noms__count" id="twCount"></span></h3>
             <span class="ci-load-status" id="twLoadStatus" hidden aria-live="polite"></span>
-            <button class="btn btn--primary" type="button" id="ciAddTeamBtn" title="Open the walk-up add-team form and focus the first name field">+ Add team</button>
-            <button class="btn btn--solid" type="button" id="ciBulkPay" title="Mark every unpaid player paid with a chosen method">Mark all paid</button>
-            <button class="btn btn--solid" type="button" id="ciEmailLinksAll" title="One send: scoring link to every captain, live leaderboard link to everyone else on file">Email links (captains + partners)</button>
-            <button class="btn btn--solid" type="button" id="twRefresh">Refresh</button>
+            <!-- Grouped Check-In actions. Each `.ci-bar__grp` is one
+                 purpose — roster writes (add / bulk pay), outgoing sends
+                 (links to players), and page-level utilities (external
+                 payment page, refresh). Subtle CSS dividers between
+                 groups keep the toolbar legible at a glance even with
+                 four-plus buttons. -->
+            <div class="ci-bar__grp" role="group" aria-label="Roster actions">
+              <button class="btn btn--primary" type="button" id="ciAddTeamBtn" title="Open the walk-up team form below and focus the first name field">+ Add team</button>
+              <button class="btn btn--solid" type="button" id="ciBulkPay" title="Mark every unpaid player paid with a chosen method">Mark all paid</button>
+            </div>
+            <div class="ci-bar__grp" role="group" aria-label="Email players">
+              <button class="btn btn--solid" type="button" id="ciEmailLinksAll" title="One send: scoring link to every captain, live-leaderboard link to every other player on file">Email all links</button>
+            </div>
+            <div class="ci-bar__grp ci-bar__grp--aux" role="group" aria-label="Page utilities">
+              <a class="btn btn--solid" id="twCardLink" target="_blank" rel="noopener" href="#" title="Open the public card-payment page for this tournament in a new tab">Card payment page &rarr;</a>
+              <button class="btn btn--solid" type="button" id="twRefresh" title="Re-pull the roster from Airtable">Refresh</button>
+            </div>
           </div>
 
           <div class="checkin-bar">
             <div class="checkin-summary" id="twSummary"></div>
-            <a class="btn btn--solid" id="twCardLink" target="_blank" rel="noopener" href="#">Card payment page &rarr;</a>
           </div>
           <p class="scaffold__desc" style="margin-top:0.4rem">Entry fee is set on the <b>Format</b> tab (currently: <b id="twFeeReadout">—</b> / player). Change it there so it flows through the whole workbook.</p>
 
           <details class="checkin-add">
-            <summary>+ Add a walk-up team</summary>
+            <summary>Walk-up team form <small>(for a player who's not in the Airtable roster yet)</small></summary>
             <div class="checkin-add__row" id="waRow">
               <!-- Inputs are rebuilt from the Format tab's Players Per Team
                    setting so a couples scramble gets 4 name fields, a solo
