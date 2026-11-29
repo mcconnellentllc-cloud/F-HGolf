@@ -7,7 +7,15 @@
 (function () {
   var TMETA = {
     "Par 4 the Future (May 16)": { end: "2026-05-16", cap: 22, unit: "teams", team: 4, format: "4-person scramble", fee: "$400/team", note: "Fleming Class of 2032 · lunch included" },
-    "M&M Invitational (May 23)": { end: "2026-05-23", format: "invitational", note: "by invite only — no sign-up needed" },
+    "M&M Invitational (May 23)": {
+      end: "2026-05-23", team: 3,
+      format: "3-person scramble · hospice fundraiser",
+      note: "Invite only — a hospice fundraiser every Memorial Day Saturday. Rain or shine.",
+      // Mini-site lives at /m-m.html. The schedule row renders as a
+      // link to it (see tournaments.html .schedule__mm), and any card
+      // chip the shared renderer draws also points there.
+      card: { label: "Enter the M&M Site", href: "m-m.html" }
+    },
     "Haxtun Daycare (June 6)": { end: "2026-06-06", cap: 22, unit: "teams", team: 4, format: "4-person scramble", fee: "$400/team", note: "Little Sprouts Learning Center · lunch provided" },
     "John Everitt Memorial (June 13)": { end: "2026-06-13", cap: 22, unit: "teams", team: 4, format: "4-man scramble", note: "8th annual · proceeds fund course improvements" },
     "Couple's Tournament (June 27)": { end: "2026-06-27", cap: 24, unit: "teams", team: 2, roles: ["Your name", "Partner's name"], format: "2-player couples (one entry = a team)" },
@@ -144,8 +152,10 @@
     // + `roles` to open sign-ups — same shape every other tournament
     // uses.
     "M&M Invitational (TBD 2027)": {
-      tbd: true, format: "invitational",
-      note: "By invite only — Daryl's event. Dates set after the board + Daryl confirm the 2027 plan."
+      tbd: true, team: 3,
+      format: "3-person scramble · hospice fundraiser",
+      note: "Invite only — Memorial Day Saturday, rain or shine. Request a spot through the M&M site.",
+      card: { label: "Enter the M&M Site", href: "m-m.html" }
     }
   };
   window.FH_TMETA = TMETA; // shared with the sign-up success/payment block

@@ -319,6 +319,17 @@ img { max-width: 100%; display: block; }
 .schedule li { display: flex; gap: 1rem; align-items: baseline; padding: 0.7rem 0.4rem; border-bottom: 1px solid var(--line); }
 .schedule__date { flex: 0 0 6rem; font-family: var(--font-display); font-weight: 600; color: var(--red-deep); }
 .schedule__event { color: #2c2d27; font-weight: 600; }
+/* M&M Invitational row on the public schedule. Lavender ribbon
+   marker, a For-Hospice helper line, and a hover tint — the whole
+   row is a link to m-m.html (M&M's mini-site). Distinct enough to
+   catch the eye, subtle enough not to shout over the rest. */
+.schedule__mm { padding: 0 !important; border-bottom: 1px solid var(--line); }
+.schedule__mm-link { display: flex; gap: 1rem; align-items: baseline; padding: 0.7rem 0.4rem; text-decoration: none; color: inherit; background: linear-gradient(90deg, rgba(145,120,181,0.08) 0%, transparent 60%); transition: background 0.15s; }
+.schedule__mm-link:hover { background: linear-gradient(90deg, rgba(145,120,181,0.18) 0%, rgba(145,120,181,0.02) 80%); }
+.schedule__mm-link .schedule__date { color: #6D4F94; }
+.schedule__mm-link .schedule__event { color: #3B2E26; display: flex; flex-direction: column; gap: 0.15rem; }
+.schedule__mm-ribbon { display: inline-block; width: 8px; height: 12px; background: #9178B5; border-radius: 2px 2px 7px 7px; margin-right: 0.35rem; vertical-align: middle; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+.schedule__mm-tag { color: #6A5A4F; font-weight: 500; font-size: 0.78rem; font-style: italic; letter-spacing: 0.02em; }
 .schedule__note { max-width: 640px; margin: 1.5rem auto 0; text-align: center; font-size: 0.85rem; color: var(--muted); }
 
 /* Player Card call-to-action on tournaments.html — brass accent
