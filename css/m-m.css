@@ -44,7 +44,13 @@
   min-height: 100vh;
 }
 .mm-page * { box-sizing: border-box; }
-.mm-page a { color: var(--mm-lavender-deep); }
+/* Link color across the whole M&M site — explicitly set :visited too
+   so Chrome/Safari don't paint visited links in their default purple,
+   which has been leaking into the staff page and reading as lavender. */
+.mm-page a,
+.mm-page a:link,
+.mm-page a:visited { color: var(--mm-sage-deep); }
+.mm-page a:hover { color: var(--mm-sage); }
 .mm-page h1, .mm-page h2, .mm-page h3, .mm-page h4 {
   font-family: Fraunces, Georgia, serif;
   font-weight: 500;
