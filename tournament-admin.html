@@ -8051,7 +8051,14 @@
         // sees nothing placed, and reshuffles the whole wave — which
         // looks to the operator like teams "unseating themselves and
         // reverting to autofill." Bust the cache on every load.
-        fetch(FH_API.url("/api/tournament-signups"), { headers: { "x-admin-key": getKey() }, cache: "no-store" })
+        // Pass ?tournament=KEY on M&M so the server routes the read to the
+        // M&M Airtable base (per MM_AIRTABLE_BASE_ID). F&H tournaments keep
+        // the unscoped GET, which returns every signup across the shared
+        // base (behavior preserved).
+        var _rosterUrl = IS_MM
+          ? ("/api/tournament-signups?tournament=" + encodeURIComponent(KEY))
+          : "/api/tournament-signups";
+        fetch(FH_API.url(_rosterUrl), { headers: { "x-admin-key": getKey() }, cache: "no-store" })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
           .then(function (res) {
             if (res.j && res.j.ok) {
@@ -8355,7 +8362,7 @@
         fetch(FH_API.url("/api/tournament-signups"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
-          body: JSON.stringify({ action: "update", id: id, fields: { "MM Lock": !!locked } }),
+          body: JSON.stringify({ action: "update", id: id, tournament: KEY, fields: { "MM Lock": !!locked } }),
         }).catch(function () {});
       }
       // Reservoir shuffle (Fisher-Yates). Mutates and returns the array.
@@ -8651,7 +8658,7 @@
         return fetch(FH_API.url("/api/tournament-signups"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
-          body: JSON.stringify({ action: "update", id: id, fields: { "MM Status": newStatus } }),
+          body: JSON.stringify({ action: "update", id: id, tournament: KEY, fields: { "MM Status": newStatus } }),
         })
           .then(function (r) { return r.json().catch(function () { return {}; }); })
           .then(function (j) {
@@ -8668,7 +8675,7 @@
         fetch(FH_API.url("/api/tournament-signups"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
-          body: JSON.stringify({ action: "remove", id: id }),
+          body: JSON.stringify({ action: "remove", id: id, tournament: KEY }),
         }).then(function () {
           try { loadRoster(); } catch (e) {}
         });
@@ -9160,7 +9167,7 @@
         fetch(FH_API.url("/api/tournament-signups"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
-          body: JSON.stringify({ action: "remove", id: id }),
+          body: JSON.stringify({ action: "remove", id: id, tournament: KEY }),
         })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
           .then(function (res) {
