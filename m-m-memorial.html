@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memorial Wall — M&amp;M Hospice Benefit Golf Tournament</title>
+  <meta name="description" content="The people we play for. A memorial for those lost, and in gratitude for those still fighting. Curated by Daryl McCormick and Tony Machamer for the M&amp;M Management Benefit Golf Tournament." />
+  <link rel="icon" href="images/logo.png" type="image/png" />
+  <meta name="theme-color" content="#9178B5" />
+  <link rel="apple-touch-icon" href="images/icon-180.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/m-m.css" />
+</head>
+<body class="mm-page mm-page--memorial">
+
+  <header class="mm-nav" id="top">
+    <div class="mm-nav__inner">
+      <a href="m-m.html" class="mm-nav__brand" aria-label="M&amp;M Management Benefit Golf Tournament home">
+        <span class="mm-ribbon" aria-hidden="true"></span>
+        <span class="mm-nav__word">
+          M&amp;M
+          <small>Hospice Benefit Golf Tournament</small>
+        </span>
+      </a>
+      <button class="mm-nav__toggle" id="mmNavToggle" aria-label="Toggle navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="mm-nav__links" id="mmNavLinks" aria-label="M&amp;M site navigation">
+        <a href="m-m.html">Home</a>
+        <a href="m-m-rules.html">Rules</a>
+        <a href="m-m-sponsors.html">Sponsors</a>
+        <a href="m-m-past.html">Past Winners</a>
+        <a href="m-m-memorial.html" class="is-active">Memorial</a>
+      </nav>
+      <a href="index.html" class="mm-nav__back">&larr; F&amp;H Golf</a>
+    </div>
+  </header>
+
+  <!-- Wall header — the ribbon and mark lean on the hospice awareness
+       lavender more heavily here than anywhere else on the site; this
+       is the page where it belongs most. -->
+  <section class="mm-wall-head">
+    <div class="mm-wall-head__inner">
+      <span class="mm-wall-head__mark" aria-hidden="true"></span>
+      <h1 class="mm-wall-head__title">Memorial Wall</h1>
+      <p class="mm-wall-head__sub">The people we play for. For those we have lost, and in gratitude for those still fighting.</p>
+    </div>
+  </section>
+
+  <!-- The wall itself. Entries are read from "MM Memorial JSON" on the
+       M&M Tournament Config row via the public config endpoint. The
+       list renders in the order staff set it in the admin Memorial
+       tab (oldest first). Empty state shows a quiet note instead of
+       silence — the wall is always meaningful even before the first
+       entry. -->
+  <section class="mm-wall">
+    <div class="mm-wall__inner" id="mmWall" aria-live="polite">
+      <p class="mm-wall__loading">Loading&hellip;</p>
+    </div>
+  </section>
+
+  <!-- Quiet footnote — plain language about how the wall is maintained,
+       so a family that wants to add a name knows who to reach. No
+       public form; everything goes through Daryl or Tony. -->
+  <section class="mm-wall-foot">
+    <div class="mm-wall-foot__inner">
+      <p>
+        Names on this wall are added by Daryl and Tony. To honor someone here, reach them at
+        <a href="mailto:m_mgolf@yahoo.com">m_mgolf@yahoo.com</a>
+        or by phone &mdash; Daryl <a href="tel:+13038815213">(303) 881-5213</a> &middot; Tony <a href="tel:+13034378674">(303) 437-8674</a>.
+      </p>
+    </div>
+  </section>
+
+  <footer class="mm-foot">
+    <div class="mm-foot__inner">
+      <p class="mm-foot__line">
+        Part of the F&amp;H Golf Course family &mdash; Fleming, Colorado &nbsp;·&nbsp;
+        <a href="m-m-staff.html">Staff login &rarr;</a>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    // Nav toggle (shared with m-m.html — the M&M nav lives outside the
+    // main.js header stack).
+    (function () {
+      var t = document.getElementById("mmNavToggle");
+      var l = document.getElementById("mmNavLinks");
+      if (!t || !l) return;
+      t.addEventListener("click", function () {
+        var open = l.classList.toggle("is-open");
+        t.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    })();
+
+    // Load the wall. The M&M tournament key stays the same shape as
+    // every other F&H tournament ("M&M Invitational (May 23)" today;
+    // when the 2027 date is locked in the Format tab it will shift to
+    // that date, and the Tournament Config row's Tournament field is
+    // the source of truth). The public config endpoint returns the
+    // newest matching row; we fall back silently on any error — the
+    // wall never shows a stack trace.
+    (function () {
+      var MM_KEY = "M&M Invitational (May 23)";
+      var host = document.getElementById("mmWall");
+      if (!host) return;
+
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function render(entries) {
+        if (!entries || !entries.length) {
+          host.innerHTML = ''
+            + '<div class="mm-wall__empty">'
+            +   '<p>This wall is being gathered. If someone you love should be here, please reach Daryl or Tony &mdash; we add names by hand so every one of them is spelled right and remembered properly.</p>'
+            + '</div>';
+          return;
+        }
+        host.innerHTML = entries.map(function (e) {
+          var trib = e.tribute ? '<p class="mm-wall-card__trib">&ldquo;' + esc(e.tribute) + '&rdquo;</p>' : '';
+          var rel = e.relation ? '<p class="mm-wall-card__rel">' + esc(e.relation) + '</p>' : '';
+          var lived = e.lived ? '<p class="mm-wall-card__lived">' + esc(e.lived) + '</p>' : '';
+          return '<article class="mm-wall-card">'
+            + '<span class="mm-wall-card__mark" aria-hidden="true"></span>'
+            + '<h2 class="mm-wall-card__name">' + esc(e.name || "") + '</h2>'
+            + lived
+            + rel
+            + trib
+            + '</article>';
+        }).join("");
+      }
+
+      fetch("/api/tournament-signups?config=" + encodeURIComponent(MM_KEY), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          var f = (j && j.record && j.record.fields) || {};
+          var raw = f["MM Memorial JSON"];
+          var entries = [];
+          try { entries = (typeof raw === "string" && raw.trim()) ? JSON.parse(raw) : []; }
+          catch (e) { entries = []; }
+          if (!Array.isArray(entries)) entries = [];
+          render(entries);
+        })
+        .catch(function () { render([]); });
+    })();
+  </script>
+
+</body>
+</html>

@@ -480,6 +480,25 @@ body:not(.is-mm-tournament) .mm-only { display: none !important; }
 .mm-pz-add-modal__panel input:focus, .mm-pz-add-modal__panel select:focus, .mm-pz-add-modal__panel textarea:focus { outline: none; border-color: #6B7F5A; box-shadow: 0 0 0 3px rgba(107,127,90,0.2); }
 .mm-pz-add-modal__ft { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
 .mm-pz-add-modal__ft .btn { padding: 0.5rem 1rem; font-size: 0.86rem; }
+
+/* M&M Memorial tab — staff-curated list that feeds the public Memorial
+   Wall (m-m-memorial.html). Row look mirrors the Prizes table so Daryl
+   has one visual vocabulary across the M&M-only tabs. */
+.mm-mem-wrap { overflow-x: auto; margin-top: 0.5rem; }
+.mm-mem-tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 46rem; }
+.mm-mem-tbl th, .mm-mem-tbl td { padding: 0.55rem 0.7rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.mm-mem-tbl th { background: var(--paper-2); color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.mm-mem-tbl tbody tr:hover { background: #FBF7EF; }
+.mm-mem-tbl .mm-mem-name { font-weight: 700; color: var(--ink); font-family: Fraunces, Georgia, serif; font-size: 1.02rem; min-width: 10rem; }
+.mm-mem-tbl .mm-mem-lived { color: #6B7F5A; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; font-size: 0.82rem; }
+.mm-mem-tbl .mm-mem-rel { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }
+.mm-mem-tbl .mm-mem-trib { color: var(--ink); font-size: 0.9rem; font-style: italic; line-height: 1.45; }
+.mm-mem-tbl .mm-mem-act { white-space: nowrap; }
+.mm-mem-tbl .mm-mem-act button { font-size: 0.74rem; padding: 0.25rem 0.5rem; margin-right: 0.2rem; background: transparent; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; color: var(--ink); }
+.mm-mem-tbl .mm-mem-act button:hover:not([disabled]) { background: var(--paper-2); border-color: var(--primary-green); color: var(--primary-green); }
+.mm-mem-tbl .mm-mem-act button[disabled] { opacity: 0.35; cursor: not-allowed; }
+.mm-mem-tbl .mm-mem-act button.is-danger:hover:not([disabled]) { border-color: #7A1A1A; color: #7A1A1A; }
+
 .schedule__note { max-width: 640px; margin: 1.5rem auto 0; text-align: center; font-size: 0.85rem; color: var(--muted); }
 
 /* Player Card call-to-action on tournaments.html — brass accent
