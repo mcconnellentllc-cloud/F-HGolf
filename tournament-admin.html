@@ -105,6 +105,9 @@
         <!-- Excel-style workbook tabs -->
         <div class="wb-tabs" id="wbTabs" role="tablist">
           <button type="button" class="wb-tab" data-sheet="format" role="tab">Format</button>
+          <!-- M&M-only: Invitation tab sits between Format and Check-In.
+               Hidden on every other tournament via body:not(.is-mm-tournament). -->
+          <button type="button" class="wb-tab mm-only" data-sheet="invite" role="tab" id="wbTabMMInvite">Invitation</button>
           <button type="button" class="wb-tab" data-sheet="check" role="tab">Check-In</button>
           <button type="button" class="wb-tab" data-sheet="pairings" role="tab">Pairings</button>
           <button type="button" class="wb-tab" data-sheet="scores" role="tab">Scores</button>
@@ -427,6 +430,52 @@
               <button type="button" class="btn btn--primary" id="fmtStaffSend" style="height:2.35rem;align-self:end;">Send link</button>
             </div>
             <p class="fmt-note" id="fmtStaffMsg" role="status" aria-live="polite" style="margin:0.5rem 0 0 0;"></p>
+          </div>
+        </section>
+
+        <!-- M&M-only: Invitation tab. Master list of invitees + public
+             request-to-play entries, before Check-In. Gated on IS_MM
+             via the body.is-mm-tournament class — invisible on every
+             other F&H tournament. -->
+        <section class="noms wb-sheet mm-only" data-sheet="invite" id="twMMInvite" aria-label="M&amp;M Invitation list" hidden>
+          <div class="noms__bar">
+            <h3 class="noms__title">Invitation <span class="noms__count" id="mmInvCount"></span></h3>
+            <div class="noms__bar-actions">
+              <button class="btn btn--primary" type="button" id="mmInvAdd" title="Add a new invitee by hand">+ Add invitee</button>
+              <button class="btn btn--solid" type="button" id="mmInvRefresh" title="Re-pull the roster from Airtable">Refresh</button>
+              <span class="mm-inv-q" id="mmInvQ"></span>
+            </div>
+          </div>
+          <p class="scaffold__desc">Master list of everyone invited to play, plus anyone who's requested a spot through the public site. Status progresses: <b>Invited &rarr; Accepted &rarr; Paid</b>. Decline / Stay-on-list ($10) end the invite flow. Day-of operations (payment confirm, cart assign, scoring link, bulk pay) still live on Check-In.</p>
+          <div class="mm-inv-filters" id="mmInvFilters" role="group" aria-label="Filter invitation list">
+            <span class="ci-filter-label">Show</span>
+            <button class="sc-tab ci-fchip is-active" type="button" data-mminvf="all">All</button>
+            <button class="sc-tab ci-fchip" type="button" data-mminvf="invited">Invited</button>
+            <button class="sc-tab ci-fchip" type="button" data-mminvf="accepted">Accepted</button>
+            <button class="sc-tab ci-fchip" type="button" data-mminvf="paid">Paid</button>
+            <button class="sc-tab ci-fchip" type="button" data-mminvf="requested">Requested</button>
+            <button class="sc-tab ci-fchip" type="button" data-mminvf="declined">Declined</button>
+            <button class="sc-tab ci-fchip" type="button" data-mminvf="stayList">Stay on list</button>
+            <input type="search" id="mmInvSearch" class="ci-name-search" placeholder="Search by name / email…" style="max-width:20rem;margin-left:1rem;" aria-label="Search" />
+          </div>
+          <div class="mm-inv-scroll">
+            <table class="mm-inv-tbl" id="mmInvTbl" aria-live="polite">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Source</th>
+                  <th>Status</th>
+                  <th>Captain?</th>
+                  <th>Added</th>
+                  <th class="mm-inv-act">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="mmInvBody">
+                <tr><td colspan="8" class="noms__msg">Loading invitation list&hellip;</td></tr>
+              </tbody>
+            </table>
           </div>
         </section>
 
@@ -6074,6 +6123,10 @@
         summarize(field);
         renderGolfers(field);
         applyCiFilterChip(CI_FILTERS.wave, CI_FILTERS.paid);
+        // M&M-only: keep the Invitation tab's table in sync with the
+        // roster whenever Check-In renders. No-op on every other
+        // tournament (renderMMInv exits early when the DOM isn't there).
+        if (IS_MM) { try { renderMMInv(); } catch (e) {} }
         // Players master-list cache powers the red-name-if-no-email
         // marker on P2/P3/P4 rows. Kick off the load whenever it's not
         // yet cached, and re-render once so the fresh state paints
@@ -8267,6 +8320,232 @@
           } catch (e) {
             window.prompt("Copy the team list:", text);
           }
+        });
+      }
+
+      // ===================================================================
+      // M&M-only: Invitation tab — master list of invitees + requests
+      // ===================================================================
+      // Sits between Format and Check-In. Reads from the same signup
+      // records Check-In reads, but filters + actions differ. Status
+      // flow: pending → invited → accepted → paid, with declined /
+      // stayList / requested as off-ramps.
+      //
+      // Status reads the "MM Status" Airtable field (falls back to
+      // pending). Source reads "MM Source" ("invited" / "requested" /
+      // "walkup"), defaulting to invited for anything the operator
+      // added by hand.
+      //
+      // V1 scope (this PR):
+      //   • Read-only table of every M&M signup row
+      //   • Filter chips + search
+      //   • + Add invitee (small modal → creates a signup row)
+      //   • Per-row Status change actions (Mark Accepted / Mark
+      //     Declined / Mark Stay-on-list) — writes "MM Status" to
+      //     Airtable
+      //   • Remove button (signup delete, confirm first)
+      //
+      // Deferred to follow-on PRs:
+      //   • Real invite-link mint + email (task #5 magic-link scope)
+      //   • CSV upload import (task #18 Dev tab)
+      //   • Per-row Dev-tab question posting
+
+      var MM_INV_FILTER = { which: "all", query: "" };
+
+      function _mmInvStatus(f) {
+        var raw = String((f && f["MM Status"]) || "").trim().toLowerCase();
+        if (!raw) return "pending";
+        if (raw === "stay_list" || raw === "stay-list" || raw === "staylist" || raw === "stay on list") return "stayList";
+        return raw;
+      }
+      function _mmInvSource(f) {
+        var raw = String((f && f["MM Source"]) || "").trim().toLowerCase();
+        if (raw === "requested" || raw === "request") return "requested";
+        if (raw === "walkup" || raw === "walk-up" || raw === "walk up") return "walkup";
+        return "invited";
+      }
+      function _mmInvStatLabel(s) {
+        return ({
+          pending: "Pending",
+          invited: "Invited",
+          accepted: "Accepted",
+          paid: "Paid",
+          declined: "Declined",
+          stayList: "Stay on list",
+          requested: "Requested",
+        })[s] || s;
+      }
+      function _mmInvRows() {
+        var all = (scAllCache || []).filter(function (r) {
+          var f = r.fields || {};
+          return f["Tournament"] === KEY && !isAltRec(r);
+        });
+        var out = [];
+        all.forEach(function (r) {
+          var f = r.fields || {};
+          // Each signup row = one captain + possibly partner names in
+          // Team / Partners. For the invitation list, we show the
+          // CAPTAIN row only — partner-only rows don't exist yet in
+          // the invite-flow data model.
+          var name = String(f["Player Name"] || "").trim();
+          if (!name) return;
+          out.push({
+            id: r.id,
+            name: name,
+            email: String(f["Email"] || "").trim(),
+            phone: String(f["Phone"] || "").trim(),
+            source: _mmInvSource(f),
+            status: _mmInvStatus(f),
+            captain: true,
+            added: r.createdTime || "",
+            raw: r,
+          });
+        });
+        return out;
+      }
+      function _mmInvMatches(row, which, q) {
+        if (which === "all") { /* pass */ }
+        else if (row.status !== which && !(which === "requested" && row.source === "requested")) {
+          return false;
+        }
+        if (q) {
+          var hay = (row.name + " " + row.email + " " + row.phone).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      }
+      function _mmInvFmtDate(iso) {
+        if (!iso) return "";
+        try { return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
+        catch (e) { return iso.slice(0, 10); }
+      }
+      function renderMMInv() {
+        var body = document.getElementById("mmInvBody");
+        var count = document.getElementById("mmInvCount");
+        var qEl = document.getElementById("mmInvQ");
+        if (!body) return;
+        var rows = _mmInvRows();
+        var q = String(MM_INV_FILTER.query || "").trim().toLowerCase();
+        var visible = rows.filter(function (r) { return _mmInvMatches(r, MM_INV_FILTER.which, q); });
+        if (count) count.textContent = "(" + visible.length + " of " + rows.length + ")";
+        var reqCount = rows.filter(function (r) { return r.source === "requested" && r.status !== "declined" && r.status !== "accepted"; }).length;
+        if (qEl) {
+          qEl.textContent = reqCount ? ("Request queue: " + reqCount) : "";
+          qEl.classList.toggle("is-hot", reqCount > 0);
+        }
+        if (!visible.length) {
+          body.innerHTML = '<tr><td colspan="8" class="noms__msg">No invitees match the current filter.</td></tr>';
+          return;
+        }
+        body.innerHTML = visible.map(function (r) {
+          var statusClass = "mm-inv-stat mm-inv-stat--" + r.status;
+          var rowClass = "mm-inv-row mm-inv-row--" + r.source + (r.status === "declined" ? " mm-inv-row--declined" : "");
+          var emailCell = r.email
+            ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>'
+            : '<span class="mm-inv-noemail">no email on file</span>';
+          var actions = '';
+          if (r.source === "requested" && r.status === "requested") {
+            actions += '<button type="button" data-mm-inv-act="approve" data-id="' + esc(r.id) + '" title="Approve the request — becomes an Invited row and the invite link goes out">Approve</button>';
+            actions += '<button type="button" class="is-danger" data-mm-inv-act="deny" data-id="' + esc(r.id) + '" title="Deny with the gentle automated email">Deny</button>';
+          } else {
+            if (r.status !== "accepted" && r.status !== "paid") {
+              actions += '<button type="button" data-mm-inv-act="markAccepted" data-id="' + esc(r.id) + '">Mark accepted</button>';
+            }
+            if (r.status !== "declined" && r.status !== "stayList") {
+              actions += '<button type="button" data-mm-inv-act="markStayList" data-id="' + esc(r.id) + '" title="$10 Stay-on-list for next year">Stay-on-list</button>';
+              actions += '<button type="button" class="is-danger" data-mm-inv-act="markDeclined" data-id="' + esc(r.id) + '">Decline</button>';
+            }
+          }
+          actions += '<button type="button" class="is-danger" data-mm-inv-act="remove" data-id="' + esc(r.id) + '" title="Remove entirely from the roster">Remove</button>';
+          return '<tr class="' + rowClass + '" data-id="' + esc(r.id) + '">'
+            + '<td class="mm-inv-name">' + esc(r.name) + '</td>'
+            + '<td class="mm-inv-email">' + emailCell + '</td>'
+            + '<td>' + esc(r.phone || "—") + '</td>'
+            + '<td class="mm-inv-src mm-inv-src--' + r.source + '">' + r.source + '</td>'
+            + '<td><span class="' + statusClass + '">' + _mmInvStatLabel(r.status) + '</span></td>'
+            + '<td class="mm-inv-cap">' + (r.captain ? '&#9733;' : '') + '</td>'
+            + '<td class="mm-inv-added">' + _mmInvFmtDate(r.added) + '</td>'
+            + '<td class="mm-inv-act">' + actions + '</td>'
+            + '</tr>';
+        }).join("");
+      }
+      function _mmInvSaveStatus(id, newStatus) {
+        return fetch(FH_API.url("/api/tournament-signups"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+          body: JSON.stringify({ action: "update", id: id, fields: { "MM Status": newStatus } }),
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (j) {
+            // Refresh local cache status so the row paints instantly.
+            (scAllCache || []).forEach(function (rec) {
+              if (rec.id === id) { rec.fields = rec.fields || {}; rec.fields["MM Status"] = newStatus; }
+            });
+            renderMMInv();
+            return j;
+          });
+      }
+      function _mmInvRemove(id) {
+        if (!confirm("Remove this invitee from the roster? This also drops them from Check-In.")) return;
+        fetch(FH_API.url("/api/tournament-signups"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+          body: JSON.stringify({ action: "remove", id: id }),
+        }).then(function () {
+          try { loadRoster(); } catch (e) {}
+        });
+      }
+      function _mmInvAddOpen() {
+        var old = document.getElementById("mmInvAddHost");
+        if (old) old.parentNode.removeChild(old);
+        var host = document.createElement("div");
+        host.id = "mmInvAddHost";
+        host.innerHTML = ''
+          + '<div class="mm-inv-add-modal" role="dialog" aria-modal="true" aria-label="Add invitee">'
+          +   '<div class="mm-inv-add-modal__panel">'
+          +     '<h3>Add invitee</h3>'
+          +     '<label><span>Name *</span><input type="text" id="mmInvAddName" maxlength="120" required /></label>'
+          +     '<label><span>Email</span><input type="email" id="mmInvAddEmail" maxlength="200" placeholder="(fill in when you have it)" /></label>'
+          +     '<label><span>Phone</span><input type="tel" id="mmInvAddPhone" maxlength="60" placeholder="(optional)" /></label>'
+          +     '<div class="mm-inv-add-modal__ft">'
+          +       '<button type="button" class="btn btn--solid" id="mmInvAddCancel">Cancel</button>'
+          +       '<button type="button" class="btn btn--primary" id="mmInvAddSave">Add invitee</button>'
+          +     '</div>'
+          +   '</div>'
+          + '</div>';
+        document.body.appendChild(host);
+        var close = function () { if (host.parentNode) host.parentNode.removeChild(host); };
+        document.getElementById("mmInvAddCancel").addEventListener("click", close);
+        host.querySelector(".mm-inv-add-modal").addEventListener("click", function (e) {
+          if (e.target === e.currentTarget) close();
+        });
+        setTimeout(function () { try { document.getElementById("mmInvAddName").focus(); } catch (e) {} }, 60);
+        document.getElementById("mmInvAddSave").addEventListener("click", function () {
+          var name = String(document.getElementById("mmInvAddName").value || "").trim();
+          if (!name) { document.getElementById("mmInvAddName").focus(); return; }
+          var email = String(document.getElementById("mmInvAddEmail").value || "").trim();
+          var phone = String(document.getElementById("mmInvAddPhone").value || "").trim();
+          var fields = {
+            "Tournament": KEY,
+            "Player Name": name,
+            "MM Status": "invited",
+            "MM Source": "invited",
+          };
+          if (email) fields["Email"] = email;
+          if (phone) fields["Phone"] = phone;
+          var btn = document.getElementById("mmInvAddSave");
+          btn.disabled = true; btn.textContent = "Adding…";
+          fetch(FH_API.url("/api/tournament-signups"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+            body: JSON.stringify({ action: "walk-up", fields: fields }),
+          })
+            .then(function (r) { return r.json().catch(function () { return {}; }); })
+            .then(function (j) {
+              if (j && j.ok) { close(); try { loadRoster(); } catch (e) {} }
+              else { btn.disabled = false; btn.textContent = "Add invitee"; alert("Couldn't add: " + ((j && j.error) || "unknown error")); }
+            })
+            .catch(function () { btn.disabled = false; btn.textContent = "Add invitee"; alert("Network error — try again."); });
         });
       }
 
@@ -14205,6 +14484,48 @@
               _mmSaveLock(id, !!el.checked, card);
             });
           }
+          // Invitation tab wiring. Chip filters, name search, + Add
+          // invitee button, per-row action delegation. All guarded on
+          // the tab element existing so a future markup refactor doesn't
+          // silently break the rest of the workbook.
+          var mmInvSheet = document.getElementById("twMMInvite");
+          if (mmInvSheet) { mmInvSheet.hidden = false; }
+          var mmInvAddBtn = document.getElementById("mmInvAdd");
+          if (mmInvAddBtn) mmInvAddBtn.addEventListener("click", _mmInvAddOpen);
+          var mmInvRefreshBtn = document.getElementById("mmInvRefresh");
+          if (mmInvRefreshBtn) mmInvRefreshBtn.addEventListener("click", function () { try { loadRoster(); } catch (e) {} });
+          Array.prototype.forEach.call(document.querySelectorAll('#mmInvFilters [data-mminvf]'), function (b) {
+            b.addEventListener("click", function () {
+              MM_INV_FILTER.which = b.getAttribute("data-mminvf") || "all";
+              Array.prototype.forEach.call(document.querySelectorAll('#mmInvFilters [data-mminvf]'), function (o) {
+                o.classList.toggle("is-active", o === b);
+              });
+              renderMMInv();
+            });
+          });
+          var mmInvSearch = document.getElementById("mmInvSearch");
+          if (mmInvSearch) {
+            var _mmInvTmr = null;
+            mmInvSearch.addEventListener("input", function () {
+              if (_mmInvTmr) clearTimeout(_mmInvTmr);
+              _mmInvTmr = setTimeout(function () {
+                MM_INV_FILTER.query = mmInvSearch.value || "";
+                renderMMInv();
+              }, 120);
+            });
+          }
+          var mmInvBody = document.getElementById("mmInvBody");
+          if (mmInvBody) mmInvBody.addEventListener("click", function (e) {
+            var btn = e.target.closest("[data-mm-inv-act]"); if (!btn) return;
+            var act = btn.getAttribute("data-mm-inv-act");
+            var id = btn.getAttribute("data-id"); if (!id) return;
+            if (act === "markAccepted") _mmInvSaveStatus(id, "accepted");
+            else if (act === "markDeclined") _mmInvSaveStatus(id, "declined");
+            else if (act === "markStayList") _mmInvSaveStatus(id, "stayList");
+            else if (act === "approve") _mmInvSaveStatus(id, "invited");
+            else if (act === "deny") _mmInvSaveStatus(id, "declined");
+            else if (act === "remove") _mmInvRemove(id);
+          });
         }
         if (ciBulkModal) {
           Array.prototype.forEach.call(ciBulkModal.querySelectorAll("[data-close], #cbpClose, #cbpCancel"), function (el) {
