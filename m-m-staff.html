@@ -59,9 +59,13 @@
       <p class="mm-hub__intro">Welcome. Everything below is scoped to the M&amp;M Invitational &mdash; nothing you do here touches other F&amp;H events.</p>
 
       <div class="mm-hub__grid">
-        <a class="mm-hub__card mm-hub__card--primary" href="tournament-admin.html?t=M%26M%20Invitational%20(TBD%202027)">
+        <!-- Workbook link is rebuilt by JS below from the ?t= query so an
+             operator opening 2026's card lands in 2026's workbook, and
+             2027's card lands in 2027's. Default on page load is the
+             most recent M&M year. -->
+        <a class="mm-hub__card mm-hub__card--primary" id="mmOpenWorkbook" href="tournament-admin.html?t=M%26M%20Invitational%20(TBD%202027)">
           <h3>Open Tournament Workbook</h3>
-          <p>Check-In, Pairings (with random draw), Scores, Flights, Leaderboard, Payout, $ Summary &mdash; the full workbook, pre-locked to M&amp;M.</p>
+          <p>Check-In, Pairings (with random draw), Scores, Flights, Leaderboard, Payout, $ Summary &mdash; the full workbook, pre-locked to <span id="mmWorkbookLabel">M&amp;M 2027</span>.</p>
         </a>
         <a class="mm-hub__card" href="#" data-stub="requests">
           <h3>Request Queue</h3>
@@ -169,6 +173,29 @@
           alert("This tab is being built in a follow-on release. The Tournament Workbook card above already works today — run the event with that.");
         });
       });
+
+      // Read ?t= from the URL so an operator who opened the 2026 M&M card
+      // lands in the 2026 workbook, and 2027 → 2027. Falls back to the
+      // TBD 2027 key when no ?t is passed (someone navigating here
+      // directly from the public site's "Staff login" link).
+      var params = new URLSearchParams(location.search);
+      var tKey = params.get("t") || "M&M Invitational (TBD 2027)";
+      var wbEl = document.getElementById("mmOpenWorkbook");
+      var wbLbl = document.getElementById("mmWorkbookLabel");
+      if (wbEl) wbEl.href = "tournament-admin.html?t=" + encodeURIComponent(tKey);
+      if (wbLbl) {
+        // Pretty label: pull the year or suffix from the tournament key
+        // ("M&M Invitational (May 23)" → "M&M 2026", "M&M Invitational
+        // (TBD 2027)" → "M&M 2027"). Falls back to the whole key.
+        var yearMatch = /\b(\d{4})\b/.exec(tKey);
+        if (yearMatch) {
+          wbLbl.textContent = "M&M " + yearMatch[1];
+        } else if (/\(May/.test(tKey)) {
+          wbLbl.textContent = "M&M 2026";
+        } else {
+          wbLbl.textContent = tKey;
+        }
+      }
     })();
   </script>
 
