@@ -130,7 +130,43 @@ module.exports = async (req, res) => {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
 
-  const { AIRTABLE_TOKEN, AIRTABLE_BASE_ID } = process.env;
+  // Base routing: by default we talk to the shared F&H base (AIRTABLE_BASE_ID
+  // + AIRTABLE_TOKEN). The M&M Invitational lives in its own Airtable base
+  // (MM_AIRTABLE_BASE_ID + MM_AIRTABLE_TOKEN) so Daryl and Tony walk away
+  // with the full data set if the tournament ever leaves F&H Golf Course —
+  // Kyle, 2026-11: "if they do leave the course, the information is not
+  // tangled with other course information."
+  //
+  // We sniff the request for a tournament name BEFORE constructing the
+  // Airtable URLs. If it reads as M&M, we flip BASE_ID / TOKEN for this
+  // whole request so every downstream fetch — reads, writes, config,
+  // archives — hits the right base.
+  //
+  // Unknown or M&M-scoped requests without MM_AIRTABLE_BASE_ID set fall
+  // back to the shared base so nothing breaks before the Vercel env var
+  // is in place.
+  const airtableFor = require("./_airtable");
+  function sniffTournament() {
+    try {
+      let b = req.body;
+      if (typeof b === "string") { try { b = JSON.parse(b); } catch (e) { b = null; } }
+      if (b && typeof b === "object") {
+        if (typeof b.tournament === "string" && b.tournament.trim()) return b.tournament.trim();
+        if (typeof b.name === "string" && b.name.trim()) return b.name.trim();
+      }
+    } catch (e) {}
+    try {
+      const q = req.query || {};
+      if (typeof q.config === "string" && q.config && q.config !== "1" && q.config !== "all") return q.config;
+      if (typeof q.dupCheck === "string" && q.dupCheck) return q.dupCheck;
+      if (typeof q.tournament === "string" && q.tournament) return q.tournament;
+      if (typeof q.name === "string" && q.name) return q.name;
+    } catch (e) {}
+    return "";
+  }
+  const _ROUTED = airtableFor(sniffTournament());
+  const AIRTABLE_BASE_ID = _ROUTED.baseId;
+  const AIRTABLE_TOKEN = _ROUTED.token;
   const TABLE = process.env.TOURNAMENTS_TABLE || "Tournament Signups";
   if (!AIRTABLE_TOKEN || !AIRTABLE_BASE_ID) {
     return res.status(500).json({ ok: false, error: "Sign-ups aren't configured yet." });
