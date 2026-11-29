@@ -202,7 +202,7 @@
 }
 .mm-hero__cta {
   display: inline-block;
-  background: var(--mm-lavender);
+  background: var(--mm-sage);
   color: #fff;
   padding: 0.85rem 2rem;
   border-radius: 6px;
@@ -368,7 +368,7 @@
 .mm-way {
   background: #fff;
   border: 1px solid var(--mm-line);
-  border-top: 4px solid var(--mm-lavender);
+  border-top: 4px solid var(--mm-sage);
   border-radius: 10px;
   padding: 1.5rem 1.4rem;
   text-align: center;
@@ -400,7 +400,7 @@
   text-transform: uppercase;
   margin: 0 auto;
 }
-.mm-way--play .mm-way__btn { background: var(--mm-lavender); color: #fff; }
+.mm-way--play .mm-way__btn { background: var(--mm-sage); color: #fff; }
 .mm-way--sponsor .mm-way__btn { background: var(--mm-honey); color: var(--mm-ink); }
 .mm-way--donor .mm-way__btn { background: var(--mm-lavender-deep); color: #fff; }
 
@@ -419,7 +419,7 @@
 .mm-form-card {
   background: var(--mm-ivory);
   border: 1px solid var(--mm-line);
-  border-left: 4px solid var(--mm-lavender);
+  border-left: 4px solid var(--mm-sage);
   border-radius: 10px;
   padding: 1.4rem;
 }
@@ -518,9 +518,16 @@
 /* ============================================================
    Staff gate / hub
    ============================================================ */
-.mm-nav--staff { border-bottom-color: var(--mm-lavender); }
+.mm-nav--staff { border-bottom-color: var(--mm-sage); }
 
 .mm-staff-page { background: var(--mm-cream); min-height: 100vh; }
+
+/* Universal fix: the HTML `hidden` attribute must win over any custom
+   display rule inside the M&M pages. Before this, .mm-gate's
+   display:flex kept it visible even when JS set `hidden=true`, which
+   meant a successful password unlock rendered the hub BELOW the still-
+   showing gate — operators couldn't tell the unlock actually worked. */
+.mm-page [hidden] { display: none !important; }
 
 .mm-gate {
   min-height: calc(100vh - 80px);
@@ -532,7 +539,9 @@
 .mm-gate__inner {
   background: #fff;
   border: 1px solid var(--mm-line);
-  border-top: 4px solid var(--mm-lavender);
+  /* Prairie-palette border — sage, not lavender. The ribbon icon
+     stays lavender; the gate card now reads as the rest of the site. */
+  border-top: 6px solid var(--mm-sage);
   border-radius: 12px;
   padding: 2.5rem 2rem;
   max-width: 26rem;
@@ -548,7 +557,7 @@
   height: 56px;
   background: var(--mm-lavender-soft);
   border-radius: 50%;
-  color: var(--mm-lavender-deep);
+  color: var(--mm-sage-deep);
   margin-bottom: 0.8rem;
 }
 .mm-gate__title {
@@ -592,12 +601,13 @@
 }
 .mm-gate__field input:focus {
   outline: none;
-  border-color: var(--mm-lavender);
+  border-color: var(--mm-sage);
   box-shadow: 0 0 0 3px rgba(107,127,90,0.2);
 }
 .mm-gate__btn {
   padding: 0.8rem 1.4rem;
-  background: var(--mm-lavender);
+  /* Sage button — matches the prairie palette, not the lavender ribbon. */
+  background: var(--mm-sage);
   color: #fff;
   border: none;
   border-radius: 6px;
@@ -608,7 +618,7 @@
   cursor: pointer;
   transition: background 0.15s, transform 0.15s;
 }
-.mm-gate__btn:hover { background: var(--mm-lavender-deep); transform: translateY(-1px); }
+.mm-gate__btn:hover { background: var(--mm-sage-deep); transform: translateY(-1px); }
 .mm-gate__btn:disabled { background: var(--mm-ink-soft); cursor: wait; transform: none; }
 .mm-gate__err {
   color: #b32424;
@@ -652,7 +662,7 @@
   font-size: 0.82rem;
   cursor: pointer;
 }
-.mm-hub__lock:hover { color: var(--mm-lavender-deep); border-color: var(--mm-lavender); }
+.mm-hub__lock:hover { color: var(--mm-sage-deep); border-color: var(--mm-sage); }
 .mm-hub__intro {
   color: var(--mm-ink-soft);
   font-size: 0.95rem;
@@ -666,7 +676,7 @@
 .mm-hub__card {
   background: #fff;
   border: 1px solid var(--mm-line);
-  border-left: 4px solid var(--mm-lavender);
+  border-left: 4px solid var(--mm-sage);
   border-radius: 10px;
   padding: 1.3rem 1.4rem;
   text-decoration: none;
