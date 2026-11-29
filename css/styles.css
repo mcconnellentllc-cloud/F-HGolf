@@ -367,6 +367,53 @@ body:not(.is-mm-tournament) .mm-only { display: none !important; }
 .mm-draw-warn { background: #FDECEA; border: 1px solid #F2C4C0; border-radius: 8px; padding: 0.65rem 0.9rem; color: #7A1A1A; font-size: 0.88rem; margin: 0.4rem 0 1rem; }
 .mm-draw-modal__ft { padding: 0.85rem 1.4rem; border-top: 1px solid #D9CFB9; display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; background: #FBF7EF; }
 .mm-draw-modal__ft .btn { padding: 0.55rem 1rem; font-size: 0.86rem; }
+
+/* M&M Invitation tab — master list of invitees + public requests.
+   Gated by body.is-mm-tournament elsewhere; invisible on non-M&M events. */
+.mm-inv-q { color: #4F5F43; font-size: 0.85rem; font-weight: 600; margin-left: 0.6rem; }
+.mm-inv-q.is-hot { background: #FDECEA; color: #7A1A1A; padding: 0.2rem 0.6rem; border-radius: 999px; }
+.mm-inv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0 0 0.8rem; padding: 0.55rem 0.8rem; background: var(--paper-2); border-radius: 10px; }
+.mm-inv-filters .ci-filter-label { font: 700 0.7rem/1 system-ui, sans-serif; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); margin-right: 0.35rem; }
+.mm-inv-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.mm-inv-tbl { width: 100%; border-collapse: collapse; font-size: 0.92rem; min-width: 56rem; }
+.mm-inv-tbl th, .mm-inv-tbl td { padding: 0.55rem 0.8rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.mm-inv-tbl th { background: var(--paper-2); color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; position: sticky; top: 0; z-index: 2; }
+.mm-inv-tbl tbody tr:hover { background: #FBF7EF; }
+.mm-inv-tbl .mm-inv-row--requested { background: linear-gradient(90deg, rgba(200,155,74,0.09) 0%, transparent 50%); }
+.mm-inv-tbl .mm-inv-row--declined td:first-child { color: var(--muted); font-style: italic; }
+.mm-inv-tbl .mm-inv-name { font-weight: 700; color: var(--ink); }
+.mm-inv-tbl .mm-inv-email a { color: var(--primary-green); text-decoration: none; }
+.mm-inv-tbl .mm-inv-email a:hover { text-decoration: underline; }
+.mm-inv-tbl .mm-inv-email .mm-inv-noemail { color: #7A1A1A; font-style: italic; font-size: 0.85rem; }
+.mm-inv-tbl .mm-inv-src { font-size: 0.78rem; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 700; }
+.mm-inv-tbl .mm-inv-src--invited { color: #6B7F5A; }
+.mm-inv-tbl .mm-inv-src--requested { color: #C89B4A; }
+.mm-inv-tbl .mm-inv-src--walkup { color: var(--muted); }
+.mm-inv-tbl .mm-inv-stat { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: var(--muted); }
+.mm-inv-stat--pending { background: #9CA1A6; }
+.mm-inv-stat--invited { background: #6B7F5A; }
+.mm-inv-stat--accepted { background: #4F5F43; }
+.mm-inv-stat--paid { background: #1B5E20; }
+.mm-inv-stat--declined { background: #7A1A1A; }
+.mm-inv-stat--stayList { background: #C89B4A; color: #3B2E26; }
+.mm-inv-stat--requested { background: #B86E1A; }
+.mm-inv-tbl .mm-inv-cap { color: #C89B4A; font-size: 1rem; }
+.mm-inv-tbl .mm-inv-act { white-space: nowrap; min-width: 16rem; }
+.mm-inv-tbl .mm-inv-act button { font-size: 0.78rem; padding: 0.3rem 0.6rem; margin-right: 0.3rem; background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; color: var(--ink); }
+.mm-inv-tbl .mm-inv-act button:hover { background: var(--paper-2); border-color: var(--primary-green); color: var(--primary-green); }
+.mm-inv-tbl .mm-inv-act button.is-danger:hover { border-color: #7A1A1A; color: #7A1A1A; }
+.mm-inv-tbl .mm-inv-added { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+
+/* Add-invitee modal — leaner than ciAddTeam, just name/email/phone. */
+.mm-inv-add-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.mm-inv-add-modal__panel { background: #fff; border-radius: 12px; max-width: 28rem; width: 100%; padding: 1.4rem 1.6rem; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+.mm-inv-add-modal__panel h3 { margin: 0 0 1rem; color: #4F5F43; font-family: Fraunces, Georgia, serif; font-size: 1.2rem; font-weight: 500; }
+.mm-inv-add-modal__panel label { display: block; margin-bottom: 0.75rem; }
+.mm-inv-add-modal__panel label span { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.25rem; }
+.mm-inv-add-modal__panel input { width: 100%; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 0.95rem; }
+.mm-inv-add-modal__panel input:focus { outline: none; border-color: #6B7F5A; box-shadow: 0 0 0 3px rgba(107,127,90,0.2); }
+.mm-inv-add-modal__ft { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
+.mm-inv-add-modal__ft .btn { padding: 0.5rem 1rem; font-size: 0.86rem; }
 .schedule__note { max-width: 640px; margin: 1.5rem auto 0; text-align: center; font-size: 0.85rem; color: var(--muted); }
 
 /* Player Card call-to-action on tournaments.html — brass accent
