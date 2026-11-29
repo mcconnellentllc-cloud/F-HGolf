@@ -143,21 +143,30 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "mm-gate-check", password: tried }),
         })
-          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
+          .then(function (r) { return r.text().then(function (raw) { var j = null; try { j = JSON.parse(raw); } catch (e) {} return { status: r.status, j: j, raw: raw }; }); })
           .then(function (res) {
             if (btn) { btn.disabled = false; btn.textContent = orig || "Unlock"; }
+            try { console.log("[mm-gate]", "status:", res.status, "json:", res.j, "raw:", String(res.raw || "").slice(0, 400)); } catch (e2) {}
             if (res.j && res.j.ok) {
               try { localStorage.setItem(FLAG, String(Date.now() + TTL_MS)); } catch (e2) {}
               show(true);
               passEl.value = "";
             } else {
-              errEl.textContent = (res.j && res.j.error) || "That's not the M&M staff password.";
+              // Surface the actual server response so we can see what happened
+              // without needing to open DevTools. If the server returned non-JSON
+              // (a Vercel HTML error page), show the status + first 160 chars.
+              var msg = (res.j && res.j.error) || null;
+              if (!msg) {
+                msg = "HTTP " + res.status + (res.raw ? ": " + String(res.raw).slice(0, 160) : "");
+              }
+              errEl.textContent = msg;
               passEl.select();
             }
           })
-          .catch(function () {
+          .catch(function (e) {
             if (btn) { btn.disabled = false; btn.textContent = orig || "Unlock"; }
-            errEl.textContent = "Network error. Try again, or refresh the page.";
+            try { console.error("[mm-gate] fetch error:", e); } catch (e2) {}
+            errEl.textContent = "Network error (" + ((e && e.message) || "no detail") + ") — try again, or refresh the page.";
           });
       });
 
