@@ -186,6 +186,59 @@ module.exports = async (req, res) => {
       }
     }
 
+    if (body.action === "add") {
+      // Admin-only create of a single Tournament Signups row. Used by
+      // the M&M Invitation tab to bulk-import the 2024 + 2026 seed
+      // roster; no caps / confirmation emails / Players-table upsert
+      // (those are the public /api/tournament-signup path's job).
+      //
+      // Body: { tournament, fields } where fields is an object of
+      // Airtable field name → value. The server sets Tournament from
+      // body.tournament so the client cannot slip a row into another
+      // tournament via a mismatched Tournament inside fields.
+      //
+      // Auto-strip unknown fields (same pattern update/config-write
+      // use) so the import works even before MM Status / MM Source
+      // have been added on the base.
+      const tournament = typeof body.tournament === "string" ? body.tournament.trim().slice(0, 200) : "";
+      const inFields = (body.fields && typeof body.fields === "object") ? body.fields : null;
+      if (!tournament) return res.status(400).json({ ok: false, error: "Missing tournament." });
+      if (!inFields || !Object.keys(inFields).length) return res.status(400).json({ ok: false, error: "No fields to add." });
+      { const rej = scopeReject(tournament); if (rej) return rej; }
+      try {
+        const stripped = [];
+        let working = Object.assign({}, inFields, { Tournament: tournament });
+        let saved = null;
+        let lastDetail = "";
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const r = await fetch(listUrl, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ fields: working, typecast: true }),
+          });
+          if (r.ok) { saved = await r.json(); break; }
+          lastDetail = await r.text();
+          const m = /Unknown field name[s]?:\s*"([^"]+)"/i.exec(lastDetail);
+          const missing = m && m[1];
+          if ((r.status === 422 || r.status === 400) && missing && working[missing] !== undefined && missing !== "Tournament") {
+            stripped.push(missing);
+            delete working[missing];
+            if (!Object.keys(working).length) return res.status(502).json({ ok: false, error: "Nothing left to save after stripping unknown fields.", detail: lastDetail });
+            continue;
+          }
+          console.error("tournament-signups add error", r.status, lastDetail);
+          return res.status(502).json({ ok: false, error: "Could not add the record.", detail: lastDetail });
+        }
+        if (!saved) return res.status(502).json({ ok: false, error: "Add exhausted retries.", detail: lastDetail });
+        const payload = { ok: true, id: saved.id, fields: saved.fields || {} };
+        if (stripped.length) payload.warning = "Saved without " + stripped.join(", ") + " (add those fields on the Tournament Signups table to persist them).";
+        return res.status(200).json(payload);
+      } catch (e) {
+        console.error("tournament-signups add exception", e);
+        return res.status(500).json({ ok: false, error: "Something went wrong adding the record." });
+      }
+    }
+
     if (body.action === "update") {
       // Generic signup PATCH — set arbitrary fields on an existing row.
       // Used by M&M Invitation (MM Status), M&M Randomize (MM Lock),
