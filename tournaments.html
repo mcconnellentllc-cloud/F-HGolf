@@ -80,7 +80,20 @@
       </div>
       <ol class="schedule">
         <li data-key="Par 4 the Future (May 16)"><span class="schedule__date">May 16</span><span class="schedule__event">Par 4 the Future</span></li>
-        <li data-key="M&amp;M Invitational (May 23)"><span class="schedule__date">May 23</span><span class="schedule__event">M&amp;M Invitational</span></li>
+        <!-- M&M Invitational — a hospice fundraiser with its own mini-site
+             at /m-m.html. The row gets a lavender ribbon chip, a "For
+             Hospice" label, and anchors to the mini-site instead of the
+             shared sign-up form (M&M is invite-only, no public sign-up). -->
+        <li class="schedule__mm" data-key="M&amp;M Invitational (May 23)">
+          <a class="schedule__mm-link" href="m-m.html">
+            <span class="schedule__date">May 23</span>
+            <span class="schedule__event">
+              <span class="schedule__mm-ribbon" aria-hidden="true"></span>
+              M&amp;M Invitational
+              <small class="schedule__mm-tag">For Hospice &middot; invite only &middot; mini-site &rarr;</small>
+            </span>
+          </a>
+        </li>
         <li data-key="Haxtun Daycare (June 6)"><span class="schedule__date">June 6</span><span class="schedule__event">Haxtun Daycare</span></li>
         <li data-key="John Everitt Memorial (June 13)"><span class="schedule__date">June 13</span><span class="schedule__event">John Everitt Memorial Tournament</span></li>
         <li data-key="Couple's Tournament (June 27)"><span class="schedule__date">June 27</span><span class="schedule__event">Couple's Tournament</span></li>

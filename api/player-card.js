@@ -591,6 +591,31 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true, tournamentKey: staffAuth.scope });
   }
 
+  // ---- M&M staff gate ------------------------------------------------
+  //   POST { action: "mm-gate-check", password }
+  // The M&M Invitational has its own staff password, stored as the
+  // Vercel env var MM_ADMIN_KEY. This endpoint compares the typed
+  // password against that env var using crypto.timingSafeEqual so a
+  // timing side-channel doesn't leak the length/prefix. Returns
+  // { ok: true } on match (the client stores an "unlocked" flag
+  // locally) or { ok: false } otherwise.
+  // MUST live ABOVE the magic-link gate below — admin-key-style
+  // actions bypass the player-token gate. (Same pattern + same trap
+  // the stats handler ran into pre-#498.)
+  if (action === "mm-gate-check") {
+    const expected = String(process.env.MM_ADMIN_KEY || "");
+    const supplied = String((body && body.password) || "");
+    if (!expected) {
+      return res.status(500).json({ ok: false, error: "M&M staff password isn't configured on the server yet." });
+    }
+    // Timing-safe compare — pad to the same length so lengths don't leak.
+    const a = Buffer.from(expected);
+    const b = Buffer.from(supplied.padEnd(a.length, "\0").slice(0, a.length));
+    const match = (supplied.length === expected.length) && crypto.timingSafeEqual(a, b);
+    if (!match) return res.status(401).json({ ok: false, error: "That's not the M&M staff password." });
+    return res.status(200).json({ ok: true });
+  }
+
   // ---- Admin: site activity stats ------------------------------------
   //   POST { action: "stats" }, x-admin-key header
   // Returns aggregate counts across the tables this endpoint already

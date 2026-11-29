@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M&amp;M Invitational — a hospice fundraiser at F&amp;H Golf Course</title>
+  <meta name="description" content="The M&amp;M Invitational — an invitation-only 3-person scramble on Memorial Day Saturday, raising money for hospice care. Rain or shine, since the first swing." />
+  <link rel="icon" href="images/logo.png" type="image/png" />
+  <meta name="theme-color" content="#9178B5" />
+  <link rel="apple-touch-icon" href="images/icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="M&amp;M Invitational" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/m-m.css" />
+</head>
+<body class="mm-page">
+
+  <!-- Nav -->
+  <header class="mm-nav" id="top">
+    <div class="mm-nav__inner">
+      <a href="m-m.html" class="mm-nav__brand" aria-label="M&amp;M Invitational home">
+        <span class="mm-ribbon" aria-hidden="true"></span>
+        <span class="mm-nav__word">
+          M&amp;M
+          <small>Invitational for Hospice</small>
+        </span>
+      </a>
+      <button class="mm-nav__toggle" id="mmNavToggle" aria-label="Toggle navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="mm-nav__links" id="mmNavLinks" aria-label="M&amp;M site navigation">
+        <a href="m-m.html" class="is-active">Home</a>
+        <a href="m-m-rules.html">Rules</a>
+        <a href="m-m-sponsors.html">Sponsors</a>
+        <a href="m-m-past.html">Past Winners</a>
+        <!-- Live chips — rendered by JS when the tournament is active
+             (Format-tab "Tournament day" toggle flips them on, and they
+             stay up for ~30 days after so recap + thank-you remain
+             reachable). Hidden until then. -->
+        <a href="m-m-leaderboard.html" class="mm-nav__live" hidden data-live-chip="leaderboard">Leaderboard</a>
+        <a href="m-m-prizes.html" class="mm-nav__live" hidden data-live-chip="prizes">Prizes</a>
+        <a href="m-m-recap.html" class="mm-nav__live" hidden data-live-chip="recap">Recap</a>
+        <a href="m-m-thank-you.html" class="mm-nav__live" hidden data-live-chip="thanks">Thank You</a>
+      </nav>
+      <a href="index.html" class="mm-nav__back">&larr; F&amp;H Golf</a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="mm-hero">
+    <div class="mm-hero__inner">
+      <p class="mm-hero__kick" id="mmHeroKick">Invitational · Saturday · Memorial Day Weekend</p>
+      <h1 class="mm-hero__title">M&amp;M Invitational</h1>
+      <p class="mm-hero__sub">A 3-person scramble, played every Memorial Day Saturday to raise money for <b>hospice care</b>. Rain or shine, since the first swing.</p>
+      <div class="mm-hero__actions">
+        <a href="#request" class="mm-hero__cta">Request a Spot &rarr;</a>
+        <a href="#donate" class="mm-hero__alt">Not playing? Donate to hospice &rarr;</a>
+      </div>
+      <p class="mm-hero__note">Already invited? Watch for your confirmation email.</p>
+    </div>
+  </section>
+
+  <!-- Pull quote under hero -->
+  <section class="mm-pull">
+    <div class="mm-pull__inner">
+      <p class="mm-pull__q" id="mmHeroQuote">&ldquo;Those we love don&rsquo;t go away. They walk beside us every day.&rdquo;</p>
+      <cite class="mm-pull__c">for everyone who has been touched by hospice care</cite>
+    </div>
+  </section>
+
+  <!-- Running donation total -->
+  <section class="mm-total">
+    <div class="mm-total__inner">
+      <p class="mm-total__kick">Raised for hospice · <span id="mmYear">2027</span></p>
+      <p class="mm-total__big" id="mmTotalYear">$0</p>
+      <p class="mm-total__sub">
+        <b id="mmTotalLifetime">$—</b> raised across every M&amp;M year combined.
+        &nbsp;·&nbsp; <a href="#donate" class="mm-total__link">Donate to Hospice &rarr;</a>
+      </p>
+    </div>
+  </section>
+
+  <!-- About cards -->
+  <section class="mm-about" aria-labelledby="mmAboutHd">
+    <div class="mm-about__inner">
+      <h2 class="mm-about__hd" id="mmAboutHd">About the day</h2>
+      <div class="mm-about__grid">
+        <article class="mm-card">
+          <h3>The Format</h3>
+          <p>3-person scramble over 18 holes. Teams are set by random draw with a few locks and operator overrides to keep the day fun for everyone.</p>
+        </article>
+        <article class="mm-card">
+          <h3>The Opening Shot</h3>
+          <p>We begin every year with a single shot &mdash; for those who lost their battle, and in gratitude for those still fighting. Everyone on the course stops and watches.</p>
+        </article>
+        <article class="mm-card">
+          <h3>Rain or Shine</h3>
+          <p>We play every year, no matter the weather. The cause doesn&rsquo;t take a day off.</p>
+        </article>
+        <article class="mm-card">
+          <h3>Where It Goes</h3>
+          <p>Every dollar raised through entries, sponsorships, and donations goes directly to hospice care.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Three ways to help -->
+  <section class="mm-ways" id="request">
+    <div class="mm-ways__inner">
+      <h2 class="mm-ways__hd">Three ways to help</h2>
+      <p class="mm-ways__sub">Every role matters. Play if you can. Sponsor a hole if you&rsquo;ve got a business. Donate if neither &mdash; it all goes to hospice.</p>
+      <div class="mm-ways__grid">
+        <article class="mm-way mm-way--play">
+          <h3>Play</h3>
+          <p>Invitation only. Fill out the form and the M&amp;M board will reach out if a spot opens.</p>
+          <a href="#form-play" class="mm-way__btn">Request a Spot</a>
+        </article>
+        <article class="mm-way mm-way--sponsor" id="sponsor">
+          <h3>Sponsor</h3>
+          <p>Hole, cart, or prize sponsor &mdash; every level helps. We&rsquo;ll recognize you on the course, scorecard, and live site.</p>
+          <a href="#form-sponsor" class="mm-way__btn">Become a Sponsor</a>
+        </article>
+        <article class="mm-way mm-way--donor" id="donate">
+          <h3>Donate</h3>
+          <p>Not playing this year? Donate directly to hospice through M&amp;M. Any amount makes a difference.</p>
+          <a href="#form-donate" class="mm-way__btn">Donate to Hospice</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Forms placeholder — real forms will wire to /api/mm-request
+       in task #4. For now, stubbed to tel/mailto so the page is still
+       actionable the moment it ships. -->
+  <section class="mm-forms">
+    <div class="mm-forms__inner">
+      <article class="mm-form-card" id="form-play">
+        <h3>Request a Spot</h3>
+        <p class="mm-form-card__sub">Space is limited. Tell us a little about yourself and the M&amp;M board will be in touch.</p>
+        <p class="mm-form-card__cta">For now, reach the M&amp;M board at <a href="mailto:clubhouse@fandhgolf.com?subject=M%26M%20Invitational%20%E2%80%94%20request%20a%20spot">clubhouse@fandhgolf.com</a> or call <a href="tel:+19707746362">(970) 774-6362</a>. A built-in form is coming soon.</p>
+      </article>
+      <article class="mm-form-card" id="form-sponsor">
+        <h3>Become a Sponsor</h3>
+        <p class="mm-form-card__sub">Three levels &mdash; hole, cart, prize. Logos appear on the live leaderboard, digital scorecard, and sponsor wall.</p>
+        <p class="mm-form-card__cta">For now, reach the M&amp;M board at <a href="mailto:clubhouse@fandhgolf.com?subject=M%26M%20Invitational%20%E2%80%94%20sponsor%20inquiry">clubhouse@fandhgolf.com</a> or call <a href="tel:+19707746362">(970) 774-6362</a>. Levels + a built-in form are coming soon.</p>
+      </article>
+      <article class="mm-form-card" id="form-donate">
+        <h3>Donate to Hospice</h3>
+        <p class="mm-form-card__sub">Every dollar goes to hospice care. Checks can be made out to the M&amp;M Invitational hospice fund.</p>
+        <p class="mm-form-card__cta">For now, reach the M&amp;M board at <a href="mailto:clubhouse@fandhgolf.com?subject=M%26M%20Invitational%20%E2%80%94%20donation">clubhouse@fandhgolf.com</a> or call <a href="tel:+19707746362">(970) 774-6362</a>. Online donations are coming soon.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Memorial strip at the foot of the page -->
+  <section class="mm-memorial">
+    <div class="mm-memorial__inner">
+      <span class="mm-memorial__mark" aria-hidden="true"></span>
+      <h2 class="mm-memorial__hd">We Remember</h2>
+      <p class="mm-memorial__q"><em>&ldquo;What we have once enjoyed we can never lose. All that we love deeply becomes a part of us.&rdquo;</em></p>
+      <cite class="mm-memorial__c">&mdash; Helen Keller</cite>
+    </div>
+  </section>
+
+  <!-- Foot ribbon -->
+  <footer class="mm-foot">
+    <div class="mm-foot__inner">
+      <p class="mm-foot__line">
+        Part of the F&amp;H Golf Course family &mdash; Fleming, Colorado &nbsp;·&nbsp;
+        <a href="m-m-staff.html">Staff login &rarr;</a>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    // Nav toggle for mobile. The M&M nav lives outside the shared main.js
+    // header, so it ships its own open/close handler.
+    (function () {
+      var t = document.getElementById("mmNavToggle");
+      var l = document.getElementById("mmNavLinks");
+      if (!t || !l) return;
+      t.addEventListener("click", function () {
+        var open = l.classList.toggle("is-open");
+        t.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    })();
+
+    // Memorial Day Saturday — the Saturday BEFORE the last Monday of May.
+    // Memorial Day is the last Monday of May; the Saturday of that weekend
+    // is 2 days before. Resolved per year so the kicker is always right.
+    (function () {
+      var now = new Date();
+      // Default to NEXT year if it's already past this year's event.
+      var year = now.getFullYear();
+      var thisYrDate = memorialSaturday(year);
+      if (now > thisYrDate) year = year + 1;
+      var d = memorialSaturday(year);
+      var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      var kickEl = document.getElementById("mmHeroKick");
+      var yrEl = document.getElementById("mmYear");
+      if (kickEl) kickEl.textContent = "Invitational · " + months[d.getMonth()] + " " + d.getDate() + ", " + year + " · Memorial Day Weekend";
+      if (yrEl) yrEl.textContent = String(year);
+
+      function memorialSaturday(y) {
+        // Last day of May, then step back to the last Monday, then 2 days earlier.
+        var may31 = new Date(y, 4, 31);
+        var dow = may31.getDay();           // 0=Sun, 1=Mon, ...
+        var daysBack = (dow + 6) % 7;        // stepping back to Monday
+        var memorialDay = new Date(y, 4, 31 - daysBack);
+        return new Date(memorialDay.getFullYear(), memorialDay.getMonth(), memorialDay.getDate() - 2);
+      }
+    })();
+
+    // Donation totals + live-chip reveal will pull from
+    // /api/mm-request?totals once that endpoint ships (task #6).
+    // For now the hero shows $0 this year and $— lifetime so the layout
+    // doesn't collapse on first paint.
+  </script>
+
+</body>
+</html>

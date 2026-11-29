@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>M&amp;M Staff &mdash; F&amp;H Golf Course</title>
+  <link rel="icon" href="images/logo.png" type="image/png" />
+  <meta name="theme-color" content="#6D4F94" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/m-m.css" />
+</head>
+<body class="mm-page mm-staff-page">
+
+  <header class="mm-nav mm-nav--staff">
+    <div class="mm-nav__inner">
+      <a href="m-m.html" class="mm-nav__brand">
+        <span class="mm-ribbon" aria-hidden="true"></span>
+        <span class="mm-nav__word">M&amp;M <small>Staff</small></span>
+      </a>
+      <a href="m-m.html" class="mm-nav__back">&larr; M&amp;M home</a>
+    </div>
+  </header>
+
+  <!-- Gate (shown until unlocked) -->
+  <section class="mm-gate" id="mmGate">
+    <div class="mm-gate__inner">
+      <div class="mm-gate__lock" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="2"/>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        </svg>
+      </div>
+      <h1 class="mm-gate__title">M&amp;M Staff Only</h1>
+      <p class="mm-gate__sub">This area is for the M&amp;M board and volunteers. Enter the M&amp;M staff password &mdash; separate from the F&amp;H master password.</p>
+      <form class="mm-gate__form" id="mmGateForm" autocomplete="off">
+        <label class="mm-gate__field">
+          <span class="mm-gate__label">M&amp;M staff password</span>
+          <input type="password" id="mmPass" name="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="mm-gate__btn">Unlock</button>
+        <p class="mm-gate__err" id="mmGateErr" role="alert"></p>
+      </form>
+      <p class="mm-gate__alt">
+        Not sure of the password? Daryl can email you a <b>magic staff link</b> &mdash; one click in, no password needed. (Coming soon.)
+      </p>
+    </div>
+  </section>
+
+  <!-- Hub (shown after unlock) -->
+  <section class="mm-hub" id="mmHub" hidden>
+    <div class="mm-hub__inner">
+      <header class="mm-hub__hd">
+        <h1>M&amp;M Staff Hub</h1>
+        <button type="button" class="mm-hub__lock" id="mmLock" title="Lock this device">Lock</button>
+      </header>
+      <p class="mm-hub__intro">Welcome. Everything below is scoped to the M&amp;M Invitational &mdash; nothing you do here touches other F&amp;H events.</p>
+
+      <div class="mm-hub__grid">
+        <a class="mm-hub__card mm-hub__card--primary" href="tournament-admin.html?t=M%26M%20Invitational%20(TBD%202027)">
+          <h3>Open Tournament Workbook</h3>
+          <p>Check-In, Pairings (with random draw), Scores, Flights, Leaderboard, Payout, $ Summary &mdash; the full workbook, pre-locked to M&amp;M.</p>
+        </a>
+        <a class="mm-hub__card" href="#" data-stub="requests">
+          <h3>Request Queue</h3>
+          <p>Approve or decline pending player, sponsor, and donor requests. <em>Coming soon.</em></p>
+        </a>
+        <a class="mm-hub__card" href="#" data-stub="donations">
+          <h3>Donations</h3>
+          <p>Log a donation by hand or upload a sheet and we&rsquo;ll parse it in for you. <em>Coming soon.</em></p>
+        </a>
+        <a class="mm-hub__card" href="#" data-stub="prizes">
+          <h3>Prizes</h3>
+          <p>Prize inventory with order-from links and expense totals. Drive the live prize-draft order. <em>Coming soon.</em></p>
+        </a>
+        <a class="mm-hub__card" href="#" data-stub="pages">
+          <h3>Edit Sponsors / Rules / Home</h3>
+          <p>Swap sponsor logos, change the rules page, update the public home copy. <em>Coming soon.</em></p>
+        </a>
+        <a class="mm-hub__card" href="#" data-stub="links">
+          <h3>Send Magic Staff Links</h3>
+          <p>Email scoped staff links to other M&amp;M volunteers &mdash; they get one-click entry, no password needed. <em>Coming soon.</em></p>
+        </a>
+      </div>
+
+      <p class="mm-hub__note">Tap <b>Open Tournament Workbook</b> to run the event today &mdash; same tools every F&amp;H tournament uses. Everything else above is being built in follow-on releases.</p>
+    </div>
+  </section>
+
+  <script src="js/api.js"></script>
+  <script>
+    // Staff gate — posts the typed password to /api/player-card with
+    // action "mm-gate-check". The server compares it against the Vercel
+    // env var MM_ADMIN_KEY (timing-safe compare) and returns ok/not-ok.
+    // The real password NEVER lives in client code or in git — only as a
+    // Vercel environment variable.
+    //
+    // After a successful unlock, this page remembers the operator on
+    // THIS device for 12 hours via localStorage. No session token yet —
+    // follow-on work adds a signed token for the admin actions that
+    // write data (donations, prizes, request approvals).
+    (function () {
+      var FLAG = "mm:staff:v1";
+      var TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+      var gate = document.getElementById("mmGate");
+      var hub = document.getElementById("mmHub");
+      var form = document.getElementById("mmGateForm");
+      var passEl = document.getElementById("mmPass");
+      var errEl = document.getElementById("mmGateErr");
+      var lockBtn = document.getElementById("mmLock");
+
+      function show(unlocked) {
+        gate.hidden = unlocked;
+        hub.hidden = !unlocked;
+      }
+      function isUnlocked() {
+        try {
+          var raw = localStorage.getItem(FLAG);
+          if (!raw) return false;
+          var exp = parseInt(raw, 10);
+          if (!isFinite(exp) || exp < Date.now()) { localStorage.removeItem(FLAG); return false; }
+          return true;
+        } catch (e) { return false; }
+      }
+      show(isUnlocked());
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        errEl.textContent = "";
+        var tried = passEl.value || "";
+        if (!tried) return;
+        var btn = form.querySelector("button[type=submit]");
+        var orig = btn ? btn.textContent : "";
+        if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+        fetch(FH_API.url("/api/player-card"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "mm-gate-check", password: tried }),
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
+          .then(function (res) {
+            if (btn) { btn.disabled = false; btn.textContent = orig || "Unlock"; }
+            if (res.j && res.j.ok) {
+              try { localStorage.setItem(FLAG, String(Date.now() + TTL_MS)); } catch (e2) {}
+              show(true);
+              passEl.value = "";
+            } else {
+              errEl.textContent = (res.j && res.j.error) || "That's not the M&M staff password.";
+              passEl.select();
+            }
+          })
+          .catch(function () {
+            if (btn) { btn.disabled = false; btn.textContent = orig || "Unlock"; }
+            errEl.textContent = "Network error. Try again, or refresh the page.";
+          });
+      });
+
+      if (lockBtn) lockBtn.addEventListener("click", function () {
+        try { localStorage.removeItem(FLAG); } catch (e) {}
+        show(false);
+      });
+
+      // Stub links: tell the operator these are coming in a follow-on PR.
+      Array.prototype.forEach.call(document.querySelectorAll("[data-stub]"), function (a) {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          alert("This tab is being built in a follow-on release. The Tournament Workbook card above already works today — run the event with that.");
+        });
+      });
+    })();
+  </script>
+
+</body>
+</html>
