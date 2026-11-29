@@ -8646,27 +8646,43 @@
         { cat: "Everyday", name: "$25 Amazon gift card", price: 25, vendor: "Amazon", url: "https://www.amazon.com/gift-cards" },
       ];
 
-      // V1 storage decision: prizes live in localStorage per-tournament
-      // (fh:mmPrizes:<KEY>). Same pattern Randomize V1 used — ship the
-      // UX today without a schema change, promote to Airtable backing in
-      // a follow-on PR. For an operator using one laptop through the
-      // tournament day, localStorage is enough. Export/import via the
-      // Dev tab (task #18) will cover multi-device later.
-      var MM_PZ_LS_KEY = "fh:mmPrizes:" + KEY;
+      // Prizes persistence (Kyle, 2026-11): "EVERYTHING must persist...
+      // we are tied to a database." The MM Prizes list is stored as a
+      // JSON blob on the Tournament Config record under "MM Prizes JSON"
+      // — same pattern Sponsors (Donors JSON), Pin Prizes (Pin Prizes
+      // JSON), Extras (Extras JSON) already use. Config-write auto-
+      // strips if the field hasn't been added to the base yet, so
+      // this ships safely before the schema change lands.
+      //
+      // Each prize is { id, name, cat, qty, cost, vendor, url, status,
+      // notes }. The config-write expects the rendered table shape that
+      // renderMMPz() consumes ({ id, fields: {Name, Category, ...} }),
+      // so we store rows in the Airtable-shaped form directly — no
+      // mapping on read.
       function mmPzLoad() {
-        try {
-          var raw = localStorage.getItem(MM_PZ_LS_KEY);
-          MM_PZ_CACHE = raw ? JSON.parse(raw) : [];
-          if (!Array.isArray(MM_PZ_CACHE)) MM_PZ_CACHE = [];
-        } catch (e) { MM_PZ_CACHE = []; }
-        renderMMPz();
+        return fetch(FH_API.url("/api/tournament-signups?config=" + encodeURIComponent(KEY)), { cache: "no-store" })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (j) {
+            var f = (j && j.record && j.record.fields) || {};
+            var raw = f["MM Prizes JSON"];
+            try { MM_PZ_CACHE = (typeof raw === "string" && raw.trim()) ? JSON.parse(raw) : []; }
+            catch (e) { MM_PZ_CACHE = []; }
+            if (!Array.isArray(MM_PZ_CACHE)) MM_PZ_CACHE = [];
+            renderMMPz();
+          })
+          .catch(function () { MM_PZ_CACHE = []; renderMMPz(); });
       }
       function mmPzPersist() {
-        try { localStorage.setItem(MM_PZ_LS_KEY, JSON.stringify(MM_PZ_CACHE)); } catch (e) {}
+        return fetch(FH_API.url("/api/tournament-signups"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+          body: JSON.stringify({ action: "config-write", tournament: KEY, fields: { "MM Prizes JSON": JSON.stringify(MM_PZ_CACHE) } }),
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .catch(function () { return { ok: false }; });
       }
       function mmPzSave(fields, id) {
         if (id) {
-          // Update existing
           MM_PZ_CACHE = MM_PZ_CACHE.map(function (r) {
             if (r.id !== id) return r;
             var merged = {};
@@ -8675,19 +8691,17 @@
             return { id: id, fields: merged };
           });
         } else {
-          // Create new — synthesize an id so references work locally.
           var newId = "mmpz_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
           MM_PZ_CACHE.push({ id: newId, fields: fields });
         }
-        mmPzPersist();
         renderMMPz();
-        return Promise.resolve({ ok: true });
+        return mmPzPersist().then(function (j) { return (j && j.ok) ? { ok: true } : { ok: false, error: (j && j.error) || "save failed" }; });
       }
       function mmPzDelete(id) {
         if (!confirm("Remove this prize from the inventory?")) return;
         MM_PZ_CACHE = MM_PZ_CACHE.filter(function (r) { return r.id !== id; });
-        mmPzPersist();
         renderMMPz();
+        mmPzPersist();
       }
 
       function _mmPzMoney(n) { n = Number(n) || 0; return "$" + n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }

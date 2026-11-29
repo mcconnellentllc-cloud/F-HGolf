@@ -186,6 +186,61 @@ module.exports = async (req, res) => {
       }
     }
 
+    if (body.action === "update") {
+      // Generic signup PATCH — set arbitrary fields on an existing row.
+      // Used by M&M Invitation (MM Status), M&M Randomize (MM Lock),
+      // and anywhere else the client wants to flip a single value
+      // without the full walk-up / config-write surface.
+      //
+      // Admin-key gated via the outer _auth() check that already ran.
+      //
+      // Auto-strip unknown fields (same pattern config-write uses) so
+      // a client pushing MM Status or MM Lock before the Airtable
+      // field exists on the base still gets a 200 and the payload
+      // just drops the offender.
+      const id = typeof body.id === "string" ? body.id : "";
+      const fields = (body.fields && typeof body.fields === "object") ? body.fields : null;
+      if (!id) return res.status(400).json({ ok: false, error: "Missing record id." });
+      if (!fields || !Object.keys(fields).length) return res.status(400).json({ ok: false, error: "No fields to update." });
+      try {
+        const stripped = [];
+        let working = Object.assign({}, fields);
+        let saved = null;
+        let lastDetail = "";
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const r = await fetch(`${listUrl}/${id}`, {
+            method: "PATCH",
+            headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ fields: working, typecast: true }),
+          });
+          if (r.ok) { saved = await r.json(); break; }
+          lastDetail = await r.text();
+          const m = /Unknown field name[s]?:\s*"([^"]+)"/i.exec(lastDetail);
+          const missing = m && m[1];
+          if ((r.status === 422 || r.status === 400) && missing && working[missing] !== undefined) {
+            stripped.push(missing);
+            delete working[missing];
+            if (!Object.keys(working).length) {
+              return res.status(200).json({
+                ok: true, id: id, fields: {},
+                warning: "Nothing saved — every field in the update was missing on Airtable (" + stripped.join(", ") + "). Add them to the Tournament Signups table.",
+              });
+            }
+            continue;
+          }
+          console.error("tournament-signups update error", r.status, lastDetail);
+          return res.status(502).json({ ok: false, error: "Could not update the record.", detail: lastDetail });
+        }
+        if (!saved) return res.status(502).json({ ok: false, error: "Update exhausted retries.", detail: lastDetail });
+        const payload = { ok: true, id: saved.id, fields: saved.fields || {} };
+        if (stripped.length) payload.warning = "Saved without " + stripped.join(", ") + " (add those fields on the Tournament Signups table to persist them).";
+        return res.status(200).json(payload);
+      } catch (e) {
+        console.error("tournament-signups update exception", e);
+        return res.status(500).json({ ok: false, error: "Something went wrong updating the record." });
+      }
+    }
+
     if (body.action === "archive") {
       // Snapshot a completed tournament to the Archives table. Snapshot is a
       // JSON blob (leaderboard, calcutta, payouts, P&L) generated client-side.
