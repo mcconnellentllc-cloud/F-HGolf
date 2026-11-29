@@ -14966,8 +14966,11 @@
           // invitee button, per-row action delegation. All guarded on
           // the tab element existing so a future markup refactor doesn't
           // silently break the rest of the workbook.
-          var mmInvSheet = document.getElementById("twMMInvite");
-          if (mmInvSheet) { mmInvSheet.hidden = false; }
+          // NOTE: do not force the sheet's `hidden` attribute off here.
+          // showSheet() is the single source of truth for which workbook
+          // sheet is visible; flipping `hidden = false` on init made the
+          // Invitation / Prizes / Memorial sections all stack on top of
+          // whatever tab the operator clicked.
           var mmInvAddBtn = document.getElementById("mmInvAdd");
           if (mmInvAddBtn) mmInvAddBtn.addEventListener("click", _mmInvAddOpen);
           var mmInvRefreshBtn = document.getElementById("mmInvRefresh");
@@ -15008,8 +15011,8 @@
           // Prizes tab wiring. Filter chips, + Add prize, row actions
           // (mark ordered / received / handed out, remove), and
           // tap-to-add from the recommendations tiles on the right.
-          var mmPzSheet = document.getElementById("twMMPrizes");
-          if (mmPzSheet) { mmPzSheet.hidden = false; }
+          // See note on Invitation above — showSheet owns the `hidden`
+          // state; don't force it off here.
           var mmPzAddBtn = document.getElementById("mmPzAdd");
           if (mmPzAddBtn) mmPzAddBtn.addEventListener("click", function () { _mmPzAddOpen(null); });
           var mmPzRefreshBtn = document.getElementById("mmPzRefresh");
@@ -15051,9 +15054,8 @@
           // Memorial tab wiring — + Add name, Refresh, and row actions
           // (move up/down, edit, remove). Reads/writes "MM Memorial JSON"
           // on Tournament Config. Staff only; the public wall is
-          // read-only.
-          var mmMemSheet = document.getElementById("twMMMemorial");
-          if (mmMemSheet) { mmMemSheet.hidden = false; }
+          // read-only. See note on Invitation above — showSheet owns the
+          // `hidden` state; don't force it off here.
           var mmMemAddBtn = document.getElementById("mmMemAdd");
           if (mmMemAddBtn) mmMemAddBtn.addEventListener("click", function () { _mmMemAddOpen(null); });
           var mmMemRefreshBtn = document.getElementById("mmMemRefresh");
