@@ -311,6 +311,28 @@
                 </div>
               </fieldset>
 
+              <!-- M&M-only: every entry fee dollar split four ways. Daryl
+                   needs to show Hospice of the Plains what the tournament
+                   contributes per player, show the course what it collects
+                   per player, and know how much of each entry seeds the
+                   prize pool. Values persist to Tournament Config as
+                   MM Entry Fee / MM Course Fee / MM Hospice Fee / MM Prize
+                   Fee (same auto-collect pattern every other Format field
+                   uses — _fmtCollectPayload picks them up by `name`). The
+                   Prizes tab reads them to compute speculated/actual
+                   revenue + a running prize-budget total. -->
+              <fieldset class="fmt-set mm-only" id="fmtMMMoneyBlock">
+                <legend>M&amp;M entry-fee split (per player)</legend>
+                <p class="fmt-note">Where every entry-fee dollar goes. These four values should sum to the entry fee &mdash; a mismatch shows below. The Prizes tab reads these to show your running prize budget as money comes in.</p>
+                <div class="fmt-grid fmt-grid--mm-money">
+                  <label class="fmt-row"><span>Entry fee per player ($)</span><input type="number" name="MM Entry Fee" min="0" step="1" /></label>
+                  <label class="fmt-row"><span>&rarr; F&amp;H course (green fees)</span><input type="number" name="MM Course Fee" min="0" step="1" /></label>
+                  <label class="fmt-row"><span>&rarr; Hospice of the Plains</span><input type="number" name="MM Hospice Fee" min="0" step="1" /></label>
+                  <label class="fmt-row"><span>&rarr; Prize pool</span><input type="number" name="MM Prize Fee" min="0" step="1" /></label>
+                </div>
+                <p class="fmt-note" id="fmtMMMoneySum" aria-live="polite" style="font-weight:600;"></p>
+              </fieldset>
+
               <fieldset class="fmt-set">
                 <legend>Handicap</legend>
                 <div class="fmt-grid">
@@ -881,6 +903,42 @@
             </div>
           </div>
           <p class="scaffold__desc">Inventory of every physical prize for the day — trophies, hole prizes, and the prize-draft table. Status progresses: <b>idea → ordered → received → handed out</b>. Running spend rolls into Daryl&rsquo;s hospice ledger as prize-fund expense.</p>
+
+          <!-- Finance panel — reads MM Entry Fee / MM Course Fee / MM
+               Hospice Fee / MM Prize Fee from Tournament Config
+               (Format tab is the single source of truth). Speculated
+               revenue counts everyone on the invite that is "invited",
+               "accepted", or "paid" × MM Prize Fee. Actual revenue
+               counts "paid" only. Budget is an operator override
+               (stored as "MM Prize Budget"). Spent + Remaining come
+               from the inventory table below. -->
+          <div class="mm-pz-fin" id="mmPzFin" aria-live="polite">
+            <div class="mm-pz-fin__tile">
+              <small>Prize $ per player</small>
+              <b id="mmPzFinPerPlayer">—</b>
+            </div>
+            <div class="mm-pz-fin__tile">
+              <small>Speculated revenue <span class="mm-pz-fin__hint" id="mmPzFinSpecN"></span></small>
+              <b id="mmPzFinSpec">—</b>
+            </div>
+            <div class="mm-pz-fin__tile">
+              <small>Actual revenue <span class="mm-pz-fin__hint" id="mmPzFinActN"></span></small>
+              <b id="mmPzFinAct">—</b>
+            </div>
+            <div class="mm-pz-fin__tile mm-pz-fin__tile--input">
+              <label for="mmPzFinBudget"><small>Prize budget</small></label>
+              <input type="number" id="mmPzFinBudget" min="0" step="1" inputmode="decimal" placeholder="—" />
+            </div>
+            <div class="mm-pz-fin__tile">
+              <small>Spent so far</small>
+              <b id="mmPzFinSpent">—</b>
+            </div>
+            <div class="mm-pz-fin__tile mm-pz-fin__tile--remain">
+              <small>Remaining</small>
+              <b id="mmPzFinRem">—</b>
+            </div>
+          </div>
+
           <div class="mm-pz-grid">
             <div class="mm-pz-inv">
               <div class="mm-pz-inv__hdr">
@@ -2451,6 +2509,7 @@
         _fmtHydrateHighlights(f["Highlights"]);
         _fmtHydrateExtras(f["Extras JSON"]);
         try { _fmtRebuildAdCopy(); } catch (e) {}
+        try { _fmtMMMoneyPaintSum(); } catch (e) {}
         _applyFlightFromVisibility(Number(f["Rounds"] || 1));
         // Calcutta enabled dropdown — three states: "" (not set,
         // operator hasn't chosen yet), "on", or "off". Unlike before,
@@ -2829,8 +2888,32 @@
         // Repaint validation on any input change so the stepper dots
         // + red borders react live.
         var form = document.getElementById("fmtForm");
-        if (form) form.addEventListener("input", function () { try { _fmtPaintStepValidation(); } catch (e) {} });
-        if (form) form.addEventListener("change", function () { try { _fmtPaintStepValidation(); } catch (e) {} });
+        if (form) form.addEventListener("input", function () { try { _fmtPaintStepValidation(); } catch (e) {} try { _fmtMMMoneyPaintSum(); } catch (e) {} });
+        if (form) form.addEventListener("change", function () { try { _fmtPaintStepValidation(); } catch (e) {} try { _fmtMMMoneyPaintSum(); } catch (e) {} });
+      }
+
+      // M&M entry-fee split — live sum-check under the four inputs. If the
+      // three parts don't equal the entry fee, show a quiet "$N off" note
+      // so Daryl spots a typo before saving. No hard block; a mismatch
+      // is still savable because the fields are informational for the
+      // Prizes tab, not a binding constraint on payout math.
+      function _fmtMMMoneyPaintSum() {
+        var out = document.getElementById("fmtMMMoneySum"); if (!out) return;
+        var form = document.getElementById("fmtForm"); if (!form) return;
+        function n(k) {
+          var el = form.querySelector('[name="' + k + '"]'); return el ? (Number(el.value) || 0) : 0;
+        }
+        var entry = n("MM Entry Fee"), course = n("MM Course Fee"), hospice = n("MM Hospice Fee"), prize = n("MM Prize Fee");
+        var parts = course + hospice + prize;
+        if (!entry && !parts) { out.textContent = ""; return; }
+        var diff = parts - entry;
+        if (!diff) {
+          out.textContent = "✓ $" + course + " course + $" + hospice + " hospice + $" + prize + " prizes = $" + entry + " entry fee.";
+          out.style.color = "#4F5F43";
+        } else {
+          out.textContent = "⚠ parts sum to $" + parts + ", entry fee is $" + entry + " — off by $" + (diff > 0 ? diff : -diff) + ".";
+          out.style.color = "#7A1A1A";
+        }
       }
       // Hide/show the Calcutta workbook tabs + the Calcutta payout mount on
       // Format based on whether the tournament runs a Calcutta. When off,
@@ -8886,6 +8969,66 @@
         return ({ idea: "Idea", ordered: "Ordered", received: "Received", handedOut: "Handed out" })[s] || "Idea";
       }
 
+      // Prize-fund finance panel. Reads the four money fields from
+      // Tournament Config (the Format tab writes them) plus the invite
+      // roster + prize inventory. Speculated counts anyone on the
+      // invite that's invited/accepted/paid; Actual counts paid only.
+      // Budget is an operator override persisted as MM Prize Budget;
+      // Spent + Remaining come from the inventory cost × qty.
+      var _mmPzBudgetSaveTimer = null;
+      function _mmPzBudgetScheduleSave() {
+        if (_mmPzBudgetSaveTimer) clearTimeout(_mmPzBudgetSaveTimer);
+        _mmPzBudgetSaveTimer = setTimeout(function () {
+          _mmPzBudgetSaveTimer = null;
+          var el = document.getElementById("mmPzFinBudget");
+          var val = el ? Number(el.value) || 0 : 0;
+          if (_tcConfigCache) _tcConfigCache["MM Prize Budget"] = val;
+          fetch(FH_API.url("/api/tournament-signups"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+            body: JSON.stringify({ action: "config-write", tournament: KEY, fields: { "MM Prize Budget": val } }),
+          }).catch(function () {});
+        }, 600);
+      }
+      function _mmPzRenderFin() {
+        if (!IS_MM) return;
+        var panel = document.getElementById("mmPzFin"); if (!panel) return;
+        var cfg = _tcConfigCache || {};
+        var prizePP = Number(cfg["MM Prize Fee"]) || 0;
+        var budget = Number(cfg["MM Prize Budget"]) || 0;
+        var roster = (function () { try { return _mmInvRows(); } catch (e) { return []; } })();
+        var specCount = roster.filter(function (r) {
+          return r.status === "invited" || r.status === "accepted" || r.status === "paid";
+        }).length;
+        var actCount = roster.filter(function (r) { return r.status === "paid"; }).length;
+        var specRev = specCount * prizePP;
+        var actRev = actCount * prizePP;
+        var spent = (MM_PZ_CACHE || []).reduce(function (s, r) {
+          var f = r.fields || {};
+          return s + (Number(f["Quantity"]) || 1) * (Number(f["Cost"]) || 0);
+        }, 0);
+        var remaining = budget - spent;
+        var set = function (id, v) { var el = document.getElementById(id); if (el) el.innerHTML = v; };
+        set("mmPzFinPerPlayer", prizePP ? _mmPzMoney(prizePP) : '<span class="mm-pz-nov">—</span>');
+        set("mmPzFinSpec", _mmPzMoney(specRev));
+        set("mmPzFinAct", _mmPzMoney(actRev));
+        set("mmPzFinSpent", _mmPzMoney(spent));
+        set("mmPzFinRem", _mmPzMoney(remaining));
+        var specN = document.getElementById("mmPzFinSpecN"); if (specN) specN.textContent = specCount ? "(" + specCount + " × $" + prizePP + ")" : "";
+        var actN = document.getElementById("mmPzFinActN"); if (actN) actN.textContent = actCount ? "(" + actCount + " paid)" : "";
+        var budgetEl = document.getElementById("mmPzFinBudget");
+        if (budgetEl && document.activeElement !== budgetEl) {
+          budgetEl.value = budget ? String(budget) : "";
+        }
+        var remTile = panel.querySelector(".mm-pz-fin__tile--remain");
+        if (remTile) remTile.classList.toggle("is-neg", budget > 0 && remaining < 0);
+        // If Format hasn't been filled in yet, show a soft hint instead
+        // of empty tiles.
+        if (!prizePP && !budget && !spent) {
+          set("mmPzFinPerPlayer", '<span class="mm-pz-fin__hint" style="font-size:0.75rem;">Set the split on Format &rarr; Money</span>');
+        }
+      }
+
       function renderMMPz() {
         var body = document.getElementById("mmPzBody");
         var count = document.getElementById("mmPzCount");
@@ -8912,6 +9055,7 @@
         if (count) count.textContent = "(" + visible.length + " of " + rows.length + ")";
         var totalSpend = rows.reduce(function (s, r) { return s + (r.cost * r.qty); }, 0);
         if (spend) spend.innerHTML = '<small>Total spend</small>' + _mmPzMoney(totalSpend);
+        try { _mmPzRenderFin(); } catch (e) {}
         if (!visible.length) {
           body.innerHTML = '<tr><td colspan="7" class="noms__msg">No prizes yet. Tap a recommendation on the right or + Add prize above to get started.</td></tr>';
         } else {
@@ -14334,6 +14478,7 @@
           if (s === "format") loadFormat();
           if (s === "check") ensureConfigCache();
           if (s === "pinprizes") loadPinPrizes();
+          if (s === "prizes") { try { ensureConfigCache(function () { _mmPzRenderFin(); }); } catch (e) {} }
           if (s === "memorial") mmMemLoad();
           if (s === "donors") loadDonors();
           if (s === "auction") loadAuction();
@@ -15193,6 +15338,16 @@
           // Fetch prizes once on gate unlock. If the endpoint 404s (table
           // not yet set up), renderMMPz falls through to empty-state.
           mmPzLoad();
+          // Prize-fund finance panel wiring — budget input debounced
+          // save, and make sure the Tournament Config cache is in
+          // memory so the four Format fields (entry / course / hospice
+          // / prize) are available for the first paint.
+          var mmPzBudgetEl = document.getElementById("mmPzFinBudget");
+          if (mmPzBudgetEl) {
+            mmPzBudgetEl.addEventListener("input", _mmPzBudgetScheduleSave);
+            mmPzBudgetEl.addEventListener("change", _mmPzBudgetScheduleSave);
+          }
+          try { ensureConfigCache(function () { _mmPzRenderFin(); }); } catch (e) {}
 
           // Memorial tab wiring — + Add name, Refresh, and row actions
           // (move up/down, edit, remove). Reads/writes "MM Memorial JSON"
