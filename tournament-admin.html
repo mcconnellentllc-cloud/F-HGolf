@@ -499,13 +499,11 @@
                   <th>Phone</th>
                   <th>Source</th>
                   <th>Status</th>
-                  <th>Captain?</th>
-                  <th>Added</th>
                   <th class="mm-inv-act">Actions</th>
                 </tr>
               </thead>
               <tbody id="mmInvBody">
-                <tr><td colspan="8" class="noms__msg">Loading invitation list&hellip;</td></tr>
+                <tr><td colspan="6" class="noms__msg">Loading invitation list&hellip;</td></tr>
               </tbody>
             </table>
           </div>
@@ -8619,7 +8617,7 @@
           qEl.classList.toggle("is-hot", reqCount > 0);
         }
         if (!visible.length) {
-          body.innerHTML = '<tr><td colspan="8" class="noms__msg">No invitees match the current filter.</td></tr>';
+          body.innerHTML = '<tr><td colspan="6" class="noms__msg">No invitees match the current filter.</td></tr>';
           return;
         }
         body.innerHTML = visible.map(function (r) {
@@ -8628,7 +8626,10 @@
           var emailCell = r.email
             ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>'
             : '<span class="mm-inv-noemail">no email on file</span>';
-          var actions = '';
+          // Edit is always available so Daryl can correct a name, add an
+          // email that came in by phone, or clean up a typo. Appears
+          // first in the action list so it's the easy default.
+          var actions = '<button type="button" data-mm-inv-act="edit" data-id="' + esc(r.id) + '" title="Edit name / email / phone">Edit</button>';
           if (r.source === "requested" && r.status === "requested") {
             actions += '<button type="button" data-mm-inv-act="approve" data-id="' + esc(r.id) + '" title="Approve the request — becomes an Invited row and the invite link goes out">Approve</button>';
             actions += '<button type="button" class="is-danger" data-mm-inv-act="deny" data-id="' + esc(r.id) + '" title="Deny with the gentle automated email">Deny</button>';
@@ -8648,8 +8649,6 @@
             + '<td>' + esc(r.phone || "—") + '</td>'
             + '<td class="mm-inv-src mm-inv-src--' + r.source + '">' + r.source + '</td>'
             + '<td><span class="' + statusClass + '">' + _mmInvStatLabel(r.status) + '</span></td>'
-            + '<td class="mm-inv-cap">' + (r.captain ? '&#9733;' : '') + '</td>'
-            + '<td class="mm-inv-added">' + _mmInvFmtDate(r.added) + '</td>'
             + '<td class="mm-inv-act">' + actions + '</td>'
             + '</tr>';
         }).join("");
@@ -8680,21 +8679,29 @@
           try { loadRoster(); } catch (e) {}
         });
       }
-      function _mmInvAddOpen() {
+      // Opens the invitee modal. Call with no args to ADD; call with an
+      // existing row (from _mmInvRows()) to EDIT. The edit path PATCHes
+      // Player Name / Email / Phone via the generic `update` action; add
+      // creates a fresh Tournament Signups row via `walk-up`.
+      function _mmInvAddOpen(editRow) {
         var old = document.getElementById("mmInvAddHost");
         if (old) old.parentNode.removeChild(old);
         var host = document.createElement("div");
         host.id = "mmInvAddHost";
+        var editing = !!(editRow && editRow.id);
+        var curName = editing ? String(editRow.name || "") : "";
+        var curEmail = editing ? String(editRow.email || "") : "";
+        var curPhone = editing ? String(editRow.phone || "") : "";
         host.innerHTML = ''
-          + '<div class="mm-inv-add-modal" role="dialog" aria-modal="true" aria-label="Add invitee">'
+          + '<div class="mm-inv-add-modal" role="dialog" aria-modal="true" aria-label="' + (editing ? "Edit invitee" : "Add invitee") + '">'
           +   '<div class="mm-inv-add-modal__panel">'
-          +     '<h3>Add invitee</h3>'
-          +     '<label><span>Name *</span><input type="text" id="mmInvAddName" maxlength="120" required /></label>'
-          +     '<label><span>Email</span><input type="email" id="mmInvAddEmail" maxlength="200" placeholder="(fill in when you have it)" /></label>'
-          +     '<label><span>Phone</span><input type="tel" id="mmInvAddPhone" maxlength="60" placeholder="(optional)" /></label>'
+          +     '<h3>' + (editing ? "Edit invitee" : "Add invitee") + '</h3>'
+          +     '<label><span>Name *</span><input type="text" id="mmInvAddName" maxlength="120" value="' + esc(curName) + '" required /></label>'
+          +     '<label><span>Email</span><input type="email" id="mmInvAddEmail" maxlength="200" value="' + esc(curEmail) + '" placeholder="(fill in when you have it)" /></label>'
+          +     '<label><span>Phone</span><input type="tel" id="mmInvAddPhone" maxlength="60" value="' + esc(curPhone) + '" placeholder="(optional)" /></label>'
           +     '<div class="mm-inv-add-modal__ft">'
           +       '<button type="button" class="btn btn--solid" id="mmInvAddCancel">Cancel</button>'
-          +       '<button type="button" class="btn btn--primary" id="mmInvAddSave">Add invitee</button>'
+          +       '<button type="button" class="btn btn--primary" id="mmInvAddSave">' + (editing ? "Save" : "Add invitee") + '</button>'
           +     '</div>'
           +   '</div>'
           + '</div>';
@@ -8710,6 +8717,32 @@
           if (!name) { document.getElementById("mmInvAddName").focus(); return; }
           var email = String(document.getElementById("mmInvAddEmail").value || "").trim();
           var phone = String(document.getElementById("mmInvAddPhone").value || "").trim();
+          var btn = document.getElementById("mmInvAddSave");
+          btn.disabled = true; btn.textContent = editing ? "Saving…" : "Adding…";
+
+          if (editing) {
+            // Send empty strings when a field was cleared so Airtable
+            // actually removes the value, not just "no change." Server's
+            // generic update action PATCHes whatever we send.
+            var fields = {
+              "Player Name": name,
+              "Email": email,
+              "Phone": phone,
+            };
+            fetch(FH_API.url("/api/tournament-signups"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+              body: JSON.stringify({ action: "update", id: editRow.id, tournament: KEY, fields: fields }),
+            })
+              .then(function (r) { return r.json().catch(function () { return {}; }); })
+              .then(function (j) {
+                if (j && j.ok) { close(); try { loadRoster(); } catch (e) {} }
+                else { btn.disabled = false; btn.textContent = "Save"; alert("Couldn't save: " + ((j && j.error) || "unknown error")); }
+              })
+              .catch(function () { btn.disabled = false; btn.textContent = "Save"; alert("Network error — try again."); });
+            return;
+          }
+
           var fields = {
             "Tournament": KEY,
             "Player Name": name,
@@ -8718,8 +8751,6 @@
           };
           if (email) fields["Email"] = email;
           if (phone) fields["Phone"] = phone;
-          var btn = document.getElementById("mmInvAddSave");
-          btn.disabled = true; btn.textContent = "Adding…";
           fetch(FH_API.url("/api/tournament-signups"), {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
@@ -15295,6 +15326,11 @@
             var btn = e.target.closest("[data-mm-inv-act]"); if (!btn) return;
             var act = btn.getAttribute("data-mm-inv-act");
             var id = btn.getAttribute("data-id"); if (!id) return;
+            if (act === "edit") {
+              var row = (_mmInvRows() || []).find(function (r) { return r.id === id; });
+              if (row) _mmInvAddOpen(row);
+              return;
+            }
             if (act === "markAccepted") _mmInvSaveStatus(id, "accepted");
             else if (act === "markDeclined") _mmInvSaveStatus(id, "declined");
             else if (act === "markStayList") _mmInvSaveStatus(id, "stayList");
