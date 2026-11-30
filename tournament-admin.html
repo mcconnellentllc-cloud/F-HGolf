@@ -315,27 +315,14 @@
                 </div>
               </fieldset>
 
-              <!-- M&M-only: every entry fee dollar split four ways. Daryl
-                   needs to show Hospice of the Plains what the tournament
-                   contributes per player, show the course what it collects
-                   per player, and know how much of each entry seeds the
-                   prize pool. Values persist to Tournament Config as
-                   MM Entry Fee / MM Course Fee / MM Hospice Fee / MM Prize
-                   Fee (same auto-collect pattern every other Format field
-                   uses — _fmtCollectPayload picks them up by `name`). The
-                   Prizes tab reads them to compute speculated/actual
-                   revenue + a running prize-budget total. -->
-              <fieldset class="fmt-set mm-only" id="fmtMMMoneyBlock">
-                <legend>M&amp;M entry-fee split (per player)</legend>
-                <p class="fmt-note">Where every entry-fee dollar goes. These four values should sum to the entry fee &mdash; a mismatch shows below. The Prizes tab reads these to show your running prize budget as money comes in.</p>
-                <div class="fmt-grid fmt-grid--mm-money">
-                  <label class="fmt-row"><span>Entry fee per player ($)</span><input type="number" name="MM Entry Fee" min="0" step="1" /></label>
-                  <label class="fmt-row"><span>&rarr; F&amp;H course (green fees)</span><input type="number" name="MM Course Fee" min="0" step="1" /></label>
-                  <label class="fmt-row"><span>&rarr; Hospice of the Plains</span><input type="number" name="MM Hospice Fee" min="0" step="1" /></label>
-                  <label class="fmt-row"><span>&rarr; Prize pool</span><input type="number" name="MM Prize Fee" min="0" step="1" /></label>
-                </div>
-                <p class="fmt-note" id="fmtMMMoneySum" aria-live="polite" style="font-weight:600;"></p>
-              </fieldset>
+              <!-- The old "M&M entry-fee split" fieldset lived here. It was
+                   folded into the standard Money (per person) block above
+                   on 2026-11 (Kyle: "change them to Hospice donation and
+                   Prize pool as expenses"). The Money block now renders
+                   with Hospice / Prize labels on M&M and writes the same
+                   Money JSON column every other tournament uses, so the
+                   Prizes tab + P&L math still see the numbers. -->
+
 
               <fieldset class="fmt-set">
                 <legend>Handicap</legend>
@@ -9172,7 +9159,15 @@
         if (!IS_MM) return;
         var panel = document.getElementById("mmPzFin"); if (!panel) return;
         var cfg = _tcConfigCache || {};
-        var prizePP = Number(cfg["MM Prize Fee"]) || 0;
+        // Prize per player — new M&M layout writes this via the standard
+        // Money (per person) block, which saves as `extraMealFee` inside
+        // the Money JSON blob. Fall back to the old MM Prize Fee column
+        // for any config row saved before the 2026-11 Money merge.
+        var moneyRaw = cfg["Money JSON"];
+        var moneyObj = {};
+        try { moneyObj = (typeof moneyRaw === "string" && moneyRaw.trim()) ? JSON.parse(moneyRaw) : {}; }
+        catch (e) { moneyObj = {}; }
+        var prizePP = Number(moneyObj.extraMealFee) || Number(cfg["MM Prize Fee"]) || 0;
         var budget = Number(cfg["MM Prize Budget"]) || 0;
         var roster = (function () { try { return _mmInvRows(); } catch (e) { return []; } })();
         var specCount = roster.filter(function (r) {
@@ -14292,20 +14287,37 @@
         if (!moneyBox && !flightBox && !calcuttaBox) return;
         var gv = function (k, d) { return c[k] != null ? c[k] : d; };
         if (moneyBox) {
+          // M&M (hospice fundraiser) doesn't do meals, doesn't rent
+          // course carts, and tracks a hospice donation + prize pool
+          // out of the entry fee instead. Same underlying storage
+          // (mealPP / extraMealFee in the Money JSON) — only the labels
+          // change so the P&L math and Payout tab keep working without
+          // a schema addition.
+          var isMMHere = (typeof IS_MM !== "undefined") && IS_MM;
+          var mealLabel = isMMHere ? "Hospice donation $ (per player)" : "Meals $";
+          var extraLabel = isMMHere ? "Prize pool $ (per player)" : "Extra meal $ (guest / spouse)";
+          var mealDefault = isMMHere ? 0 : 30;
+          var extraDefault = isMMHere ? 0 : 10;
+          var cartRow = isMMHere
+            ? ""
+            : '<label class="calc__row">Cart rental $ (per team) ' + numIn("cCart", gv("cartRentalFee", 22), "1") + "</label>";
+          var poolNote = isMMHere
+            ? '<p class="calc__note">Prize pool = (entry − green − hospice − prize pool − other) × <b>paid</b> players − <b>course flat fee</b> + additional + custom income − custom expense − manual expenses. Green goes to F&amp;H; hospice goes to Hospice of the Plains; prize pool goes to the prize draft.</p>'
+            : '<p class="calc__note">Prize pool = (entry − green − meal − other) × <b>paid</b> players − <b>course flat fee</b> + additional + custom income − custom expense − manual expenses. Green + meals + flat fee go to the course.</p>';
           moneyBox.innerHTML =
             '<div class="calc__summary" id="calcSummary"></div>'
             + '<div class="calc__grp"><h4>Money (per person)</h4>'
             + '<div class="calc__totals" id="calcMoneyTotals"></div>'
             + '<label class="calc__row">Entry fee $ ' + numIn("cEntry", gv("entryPP", 120), "1") + "</label>"
             + '<label class="calc__row">Green fee $ ' + numIn("cGreen", gv("greenFeePP", 20), "1") + "</label>"
-            + '<label class="calc__row">Meals $ ' + numIn("cMeal", gv("mealPP", 30), "1") + "</label>"
+            + '<label class="calc__row">' + mealLabel + ' ' + numIn("cMeal", gv("mealPP", mealDefault), "1") + "</label>"
+            + '<label class="calc__row">' + extraLabel + ' ' + numIn("cExtraM", gv("extraMealFee", extraDefault), "1") + "</label>"
             + '<label class="calc__row">Other $ ' + numIn("cOther", gv("otherPP", 0), "1") + "</label>"
             + '<label class="calc__row">Course flat fee $ (lump sum &mdash; alternative to per-player) ' + numIn("cCourseFlat", gv("courseFlatFee", 0), "1") + "</label>"
-            + '<label class="calc__row">Cart rental $ (per team) ' + numIn("cCart", gv("cartRentalFee", 22), "1") + "</label>"
-            + '<label class="calc__row">Extra meal $ (guest / spouse) ' + numIn("cExtraM", gv("extraMealFee", 10), "1") + "</label>"
+            + cartRow
             + '<label class="calc__row">Card / Online surcharge % ' + numIn("cSur", gv("surchargePct", 4), "0.1") + "</label>"
             + '<div class="calc__formula" id="calcMoneyFormula"></div>'
-            + '<p class="calc__note">Prize pool = (entry − green − meal − other) × <b>paid</b> players − <b>course flat fee</b> + additional + custom income − custom expense − manual expenses. Green + meals + flat fee go to the course.</p></div>';
+            + poolNote + '</div>';
         }
         if (flightBox) {
           flightBox.innerHTML =
