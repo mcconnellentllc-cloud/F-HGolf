@@ -2659,8 +2659,28 @@ body.modal-open { overflow: hidden; }
 .fmt-stepper__item.is-done { background: #eef7ef; border-color: #a9d0ac; color: #1b5e20; }
 .fmt-stepper__item.is-done::before { content: "✓"; background: #1b5e20; color: #fff; border-color: #1b5e20; }
 .fmt-stepper__item.has-blanks::after { content: ""; position: absolute; top: 0.35rem; right: 0.4rem; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #b3391c; box-shadow: 0 0 0 2px #fff; }
+/* Legacy wizard — used by Format on other tournaments that still take
+   the stepped path. .fmt-form--flat on the form container flips every
+   step to always-visible so the whole page scrolls. */
 .fmt-step { display: none; }
 .fmt-step.is-active { display: flex; flex-direction: column; gap: 1.1rem; }
+
+/* Hybrid flat layout — every step visible at once, section headers +
+   anchor links at top. */
+.fmt-stepper--flat { display: flex; flex-wrap: wrap; gap: 0.35rem; position: sticky; top: 0; z-index: 3; background: var(--paper, #fcf9f0); padding: 0.4rem 0; margin-bottom: 1rem; }
+.fmt-stepper--flat .fmt-stepper__item { padding: 0; background: transparent; border: 1px solid var(--line); border-radius: 999px; }
+.fmt-stepper--flat .fmt-stepper__item::before { display: none; }
+.fmt-stepper--flat .fmt-stepper__item a { display: block; padding: 0.4rem 0.9rem; color: var(--primary-green, #1b5e20); text-decoration: none; font: 600 0.84rem/1.15 system-ui, sans-serif; border-radius: 999px; }
+.fmt-stepper--flat .fmt-stepper__item:hover { background: #eef7ef; border-color: #a9d0ac; }
+.fmt-stepper--flat .fmt-stepper__item a:hover { color: #1b5e20; }
+.fmt-form .fmt-step,
+.fmt-form .fmt-step.is-active { display: flex; flex-direction: column; gap: 1.1rem; scroll-margin-top: 4rem; }
+.fmt-step__hdr { margin: 0 0 0.25rem; color: var(--primary-green, #1b5e20); font-family: var(--font-display, Fraunces, Georgia, serif); font-size: 1.35rem; font-weight: 600; padding-bottom: 0.4rem; border-bottom: 2px solid var(--line); }
+/* Hide the per-step Save & continue nav — the top Save format button
+   saves every section in one shot, which is the right UX for a flat
+   page. The nav buttons still exist in the DOM for any JS that fires
+   their wizard advance/validation, but they're not shown. */
+.fmt-step__nav { display: none; }
 .fmt-step__nav { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; align-items: center; padding: 0.75rem 0.15rem 0.25rem; border-top: 1px dashed var(--line); }
 .fmt-step__nav-left, .fmt-step__nav-right { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .fmt-step__msg { font-size: 0.82rem; color: var(--muted); min-width: 8rem; }
