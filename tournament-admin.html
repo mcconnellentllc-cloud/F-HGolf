@@ -8378,23 +8378,28 @@
         var locked = [], pool = [];
         all.forEach(function (r) {
           var f = r.fields || {};
-          // A row is "checked in" if ANY player on it is marked Paid OR
-          // the row has the legacy Signed In checkbox. In M&M, Check-In
-          // doubles as the pre-draw list, so we use "has at least one
-          // real name + is not explicitly absent" as the gate — generous
-          // on purpose so a quick Check-In doesn't gate the draw.
+          // Each item carries both the display name AND the Airtable
+          // record id so the "Apply draw" step can PATCH the Team
+          // Number back onto the exact row the player signed up on.
+          // Partner names stay string-only (they live inside one row)
+          // and are grouped with their captain for the lock path.
           var captain = String(f["Player Name"] || "").trim();
           if (!captain) return;
           var partners = String(f["Team / Partners"] || "").split(/\s*\/\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
-          var players = [captain].concat(partners);
+          var captainEntry = { name: captain, id: r.id };
+          var partnerEntries = partners.map(function (n) { return { name: n, id: r.id }; });
           var isLocked = f["MM Lock"] === true || f["MM Lock"] === 1 || String(f["MM Lock"]).toLowerCase() === "true";
-          if (isLocked) locked.push(players);
-          else pool.push.apply(pool, players);
+          if (isLocked) locked.push([captainEntry].concat(partnerEntries));
+          else {
+            pool.push(captainEntry);
+            pool.push.apply(pool, partnerEntries);
+          }
         });
         return { locked: locked, pool: pool };
       }
-      // Run the draw. Returns an array of teams (each team = array of
-      // names). Locked teams come first, then shuffled teams.
+      // Run the draw. Returns an array of teams, each team = array of
+      // { name, id } entries. Locked teams come first, then shuffled
+      // teams of 3.
       function _mmRunDraw(roster) {
         var teams = roster.locked.slice();
         var pool = roster.pool.slice();
@@ -8403,6 +8408,60 @@
           teams.push(pool.splice(0, 3));
         }
         return teams;
+      }
+      // Fire-and-report: write Team Number to each player's Airtable
+      // row. Dedupes by row id so a captain + partners row only PATCHes
+      // once. Returns a promise that resolves with { done, failed }.
+      function _mmApplyDraw(teams, statusEl) {
+        var writes = [];
+        var seen = Object.create(null);
+        teams.forEach(function (team, idx) {
+          var teamNum = idx + 1;
+          team.forEach(function (entry) {
+            if (!entry || !entry.id) return;
+            // One PATCH per row — if a captain + partners share a row,
+            // they share the same Team Number by definition.
+            if (seen[entry.id]) return;
+            seen[entry.id] = true;
+            writes.push({ id: entry.id, teamNum: teamNum });
+          });
+        });
+        if (!writes.length) return Promise.resolve({ done: 0, failed: 0 });
+        var done = 0, failed = 0;
+        function setStatus(txt, tone) {
+          if (!statusEl) return;
+          statusEl.textContent = txt || "";
+          statusEl.className = tone ? ("mm-draw-status mm-draw-status--" + tone) : "mm-draw-status";
+        }
+        setStatus("0 / " + writes.length);
+        return new Promise(function (resolve) {
+          var i = 0;
+          function next() {
+            if (i >= writes.length) {
+              setStatus("Applied " + done + (failed ? (" (" + failed + " failed)") : ""), failed ? "warn" : "ok");
+              resolve({ done: done, failed: failed });
+              return;
+            }
+            var w = writes[i++];
+            fetch(FH_API.url("/api/tournament-signups"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+              body: JSON.stringify({ action: "update", id: w.id, tournament: KEY, fields: { "Team Number": w.teamNum } }),
+            })
+              .then(function (r) { return r.json().catch(function () { return {}; }); })
+              .then(function (j) {
+                if (j && j.ok) done++; else failed++;
+                setStatus((done + failed) + " / " + writes.length + (failed ? (" · " + failed + " failed") : ""));
+                setTimeout(next, 120);
+              })
+              .catch(function () {
+                failed++;
+                setStatus((done + failed) + " / " + writes.length + " · " + failed + " failed");
+                setTimeout(next, 120);
+              });
+          }
+          next();
+        });
       }
       // Render the modal with either the pre-draw preview or the drawn
       // result. State: `drawn` is the array of teams after a draw (or
@@ -8421,21 +8480,23 @@
           + '<p>' + totalPlayers + ' checked-in player' + (totalPlayers === 1 ? "" : "s") + ' &middot; ' + lockedCount + ' locked team' + (lockedCount === 1 ? "" : "s") + ' &middot; projected <b>' + projectedTeams + ' team' + (projectedTeams === 1 ? "" : "s") + '</b> of 3.</p>'
           + (warn ? '<div class="mm-draw-warn">' + warn + '</div>' : '')
           + (drawn
-              ? '<p><small>Copy the list below and enter each team via <b>+ Add team</b> on Check-In. Writing back to Airtable automatically is coming in a follow-on release.</small></p>'
+              ? '<p><small><b>Apply draw</b> writes Team Number 1&ndash;N to each player&rsquo;s row in Airtable. Re-draw first if you want a different shuffle.</small></p>'
                 + '<div class="mm-draw-teams">'
                 + drawn.map(function (team, i) {
                     var isLocked = i < lockedCount;
                     return '<div class="mm-draw-team' + (isLocked ? ' mm-draw-team--locked' : '') + '">'
                       + '<div class="mm-draw-team__hd">Team ' + (i + 1) + (isLocked ? '<span class="mm-draw-team__chip">locked</span>' : '') + '</div>'
-                      + '<ol>' + team.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ol>'
+                      + '<ol>' + team.map(function (p) { return '<li>' + esc(p && p.name ? p.name : p) + '</li>'; }).join("") + '</ol>'
                       + '</div>';
                   }).join("")
                 + '</div>'
+                + '<p class="mm-draw-status" id="mmDrawApplyStatus" aria-live="polite"></p>'
               : '<p>Locked teams stay as-is. Everyone else gets shuffled and packed into 3-man teams. The result shows up here &mdash; you can re-draw as many times as you want before using it.</p>')
           + '';
         var ftButtons = drawn
           ? '<button type="button" class="btn btn--solid" id="mmDrawCopy">Copy list</button>'
-            + '<button type="button" class="btn btn--primary" id="mmDrawReshuffle">Re-draw</button>'
+            + '<button type="button" class="btn btn--solid" id="mmDrawReshuffle">Re-draw</button>'
+            + '<button type="button" class="btn btn--primary" id="mmDrawApply">Apply draw</button>'
             + '<button type="button" class="btn btn--solid" data-mm-draw-close>Close</button>'
           : '<button type="button" class="btn btn--solid" data-mm-draw-close>Cancel</button>'
             + '<button type="button" class="btn btn--primary" id="mmDrawRun"' + (totalPlayers < 3 ? ' disabled' : '') + '>Draw teams</button>';
@@ -8483,7 +8544,8 @@
         var copyBtn = document.getElementById("mmDrawCopy");
         if (copyBtn && drawn) copyBtn.addEventListener("click", function () {
           var text = drawn.map(function (team, i) {
-            return "Team " + (i + 1) + (i < roster.locked.length ? " (locked)" : "") + ": " + team.join(" / ");
+            var names = team.map(function (p) { return p && p.name ? p.name : p; });
+            return "Team " + (i + 1) + (i < roster.locked.length ? " (locked)" : "") + ": " + names.join(" / ");
           }).join("\n");
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -8497,6 +8559,18 @@
           } catch (e) {
             window.prompt("Copy the team list:", text);
           }
+        });
+        var applyBtn = document.getElementById("mmDrawApply");
+        if (applyBtn && drawn) applyBtn.addEventListener("click", function () {
+          if (!confirm("Write Team Number 1–" + drawn.length + " to each player's row in Airtable? Re-running the draw later overwrites these numbers.")) return;
+          applyBtn.disabled = true; applyBtn.textContent = "Applying…";
+          var statusEl = document.getElementById("mmDrawApplyStatus");
+          _mmApplyDraw(drawn, statusEl).then(function (res) {
+            applyBtn.disabled = false; applyBtn.textContent = "Apply draw";
+            try { loadRoster(); } catch (e) {}
+            // Leave the modal open so the operator can confirm the numbers
+            // and see the status line. They close it manually when happy.
+          });
         });
       }
 
