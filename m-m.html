@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>M&amp;M Management Hospice Benefit Golf Tournament — F&amp;H Golf Course</title>
-  <meta name="description" content="The M&amp;M Management Benefit Golf Tournament for Hospice of the Plains. Memorial Day Saturday at F&amp;H Golf Course in Fleming, CO. Blind-draw 3-man scramble, rain or shine. 24 years and $36,000+ raised." />
+  <meta name="description" content="The M&amp;M Management Benefit Golf Tournament for Hospice of the Plains. Memorial Day Saturday at F&amp;H Golf Course in Fleming, CO. Blind-draw 3-man scramble, rain or shine. 25 years and $40,000+ raised." />
   <link rel="icon" href="images/logo.png" type="image/png" />
   <meta name="theme-color" content="#9178B5" />
   <link rel="apple-touch-icon" href="images/icon-180.png" />
@@ -72,7 +72,7 @@
   <section class="mm-pull">
     <div class="mm-pull__inner">
       <p class="mm-pull__q" id="mmHeroQuote">
-        &ldquo;24 years is quite an accomplishment. Tony and I get blown away with the continued support we have for this tournament. With participation from both our players and sponsors we have donated over $36,000 to Hospice of the Plains.&rdquo;
+        &ldquo;25 years is quite an accomplishment. Tony and I get blown away with the continued support we have for this tournament. With participation from both our players and sponsors we have donated over <span id="mmHospiceTotalText">$40,000</span> to Hospice of the Plains.&rdquo;
       </p>
       <cite class="mm-pull__c">&mdash; Daryl McCormick &amp; Tony Machamer</cite>
     </div>
@@ -240,6 +240,29 @@
         var memorialDay = new Date(y, 4, 31 - daysBack);
         return new Date(memorialDay.getFullYear(), memorialDay.getMonth(), memorialDay.getDate() - 2);
       }
+    })();
+
+    // Live hospice-total pull from Tournament Config (MM Hospice Total).
+    // Written by the "Apply Daryl's 2026 file" button in the admin
+    // (currently $40,544.55 after 2026). Falls back silently to the
+    // static "$40,000" on any read error so a hiccup doesn't wipe the
+    // number out of the quote.
+    (function () {
+      var el = document.getElementById("mmHospiceTotalText");
+      if (!el) return;
+      var MM_KEY = "M&M Invitational (May 23)";
+      fetch("/api/tournament-signups?config=" + encodeURIComponent(MM_KEY), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          var f = (j && j.record && j.record.fields) || {};
+          var total = Number(f["MM Hospice Total"]) || 0;
+          if (!total) return;
+          // Render rounded to the nearest $1,000 so the sentence stays
+          // readable: $40,544.55 → "$40,000".
+          var rounded = Math.floor(total / 1000) * 1000;
+          el.textContent = "$" + rounded.toLocaleString();
+        })
+        .catch(function () {});
     })();
 
     // Donation totals + live-chip reveal will pull from

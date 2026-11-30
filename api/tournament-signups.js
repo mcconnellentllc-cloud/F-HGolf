@@ -767,9 +767,19 @@ module.exports = async (req, res) => {
           { name: "Waves JSON", type: "multilineText" },
           { name: "Highlights", type: "multilineText" },
           { name: "Money JSON", type: "multilineText" },
+          { name: "MM Hospice Total", type: "currency", options: { precision: 2, symbol: "$" } },
+          { name: "MM Memorial JSON", type: "multilineText" },
+          { name: "MM Prizes JSON", type: "multilineText" },
+          { name: "MM Prize Budget", type: "currency", options: { precision: 2, symbol: "$" } },
         ],
         "Tournament Signups": [
           { name: "Team Number", type: "number", options: intOpts },
+          { name: "Email", type: "email" },
+          { name: "Phone", type: "phoneNumber" },
+          { name: "MM Status", type: "singleLineText" },
+          { name: "MM Source", type: "singleLineText" },
+          { name: "MM Lock", type: "checkbox", options: chkOpts },
+          { name: "Alternate", type: "checkbox", options: chkOpts },
         ],
       };
       const metaUrl = `https://api.airtable.com/v0/meta/bases/${AIRTABLE_BASE_ID}/tables`;
