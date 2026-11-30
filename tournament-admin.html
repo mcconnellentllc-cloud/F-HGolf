@@ -156,24 +156,26 @@
           </div>
           <p class="scaffold__desc">Set the shape of this tournament in five short steps. Every field powers the rest of the workbook — Pairings, Scores, Payouts — so filling this out first saves rework later.</p>
 
-          <!-- 5-step wizard. Stepper is clickable; each step has its
-               own Save & continue at the bottom that validates required
-               fields before advancing. The underlying inputs are the
-               same as before (same name= attributes, same IDs), so every
-               existing change handler + the shared config-write save
-               path still work as-is. -->
-          <ol class="fmt-stepper" id="fmtStepper" role="tablist" aria-label="Tournament format setup">
-            <li class="fmt-stepper__item is-active" role="tab" data-goto-step="1" tabindex="0">Basics</li>
-            <li class="fmt-stepper__item" role="tab" data-goto-step="2" tabindex="0">Format</li>
-            <li class="fmt-stepper__item" role="tab" data-goto-step="3" tabindex="0">Money</li>
-            <li class="fmt-stepper__item" role="tab" data-goto-step="4" tabindex="0">Payouts</li>
-            <li class="fmt-stepper__item" role="tab" data-goto-step="5" tabindex="0">Share</li>
+          <!-- Hybrid layout — Kyle, 2026-11: "flatten and have 'links'
+               at the top." The five sections render one after another as
+               one long scrollable page; the strip below is a jump-link
+               row. Clicking a link smooth-scrolls to that section. The
+               underlying step divs keep their data-step attributes +
+               validation hooks so the wizard's per-step validators and
+               the shared Save format path still work unchanged. -->
+          <ol class="fmt-stepper fmt-stepper--flat" id="fmtStepper" aria-label="Jump to a Format section">
+            <li class="fmt-stepper__item" data-goto-step="1"><a href="#fmtStep1">Basics</a></li>
+            <li class="fmt-stepper__item" data-goto-step="2"><a href="#fmtStep2">Format</a></li>
+            <li class="fmt-stepper__item" data-goto-step="3"><a href="#fmtStep3">Money</a></li>
+            <li class="fmt-stepper__item" data-goto-step="4"><a href="#fmtStep4">Payouts</a></li>
+            <li class="fmt-stepper__item" data-goto-step="5"><a href="#fmtStep5">Share</a></li>
           </ol>
 
           <form id="fmtForm" class="fmt-form" onsubmit="return false;">
 
             <!-- ==================== STEP 1 · BASICS ==================== -->
-            <div class="fmt-step is-active" data-step="1" role="tabpanel">
+            <div class="fmt-step is-active" data-step="1" id="fmtStep1" role="tabpanel">
+              <h4 class="fmt-step__hdr">Basics</h4>
               <!-- Copy-from-last-year callout. Populated by
                    _fmtLoadLastYearArchive on Format tab open. Hidden
                    when no matching prior-year archive exists for this
@@ -229,7 +231,8 @@
             </div>
 
             <!-- ==================== STEP 2 · FORMAT ==================== -->
-            <div class="fmt-step" data-step="2" role="tabpanel">
+            <div class="fmt-step" data-step="2" id="fmtStep2" role="tabpanel">
+              <h4 class="fmt-step__hdr">Format</h4>
               <fieldset class="fmt-set">
                 <legend>Play format</legend>
                 <div class="fmt-grid">
@@ -299,7 +302,8 @@
             </div>
 
             <!-- ==================== STEP 3 · MONEY ==================== -->
-            <div class="fmt-step" data-step="3" role="tabpanel">
+            <div class="fmt-step" data-step="3" id="fmtStep3" role="tabpanel">
+              <h4 class="fmt-step__hdr">Money</h4>
               <fieldset class="fmt-set">
                 <legend>Money</legend>
                 <p class="fmt-note">Per-player expenses that drive the whole workbook. Change any value here — the Leaderboard, Calcutta, Payout, and $ Summary tabs pick it up immediately. Values auto-save as you edit.</p>
@@ -380,7 +384,8 @@
             </div>
 
             <!-- ==================== STEP 4 · PAYOUTS ==================== -->
-            <div class="fmt-step" data-step="4" role="tabpanel">
+            <div class="fmt-step" data-step="4" id="fmtStep4" role="tabpanel">
+              <h4 class="fmt-step__hdr">Payouts</h4>
               <fieldset class="fmt-set">
                 <legend>Flight payout calculator</legend>
                 <p class="fmt-note">Flight count, prize split, and any custom adjustments (sponsorships, skins pot, range balls). Live formulas below show exactly how the pool becomes each place's check.</p>
@@ -413,7 +418,8 @@
             </div>
 
             <!-- ==================== STEP 5 · SHARE ==================== -->
-            <div class="fmt-step" data-step="5" role="tabpanel">
+            <div class="fmt-step" data-step="5" id="fmtStep5" role="tabpanel">
+              <h4 class="fmt-step__hdr">Share</h4>
               <fieldset class="fmt-set">
                 <legend>Public highlights</legend>
                 <label class="fmt-row"><span>Advertising bullets (one per line)</span><textarea id="fmtHighlightsText" rows="4"></textarea></label>
