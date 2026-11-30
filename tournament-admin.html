@@ -473,6 +473,7 @@
             <div class="noms__bar-actions">
               <button class="btn btn--primary" type="button" id="mmInvAdd" title="Add a new invitee by hand">+ Add invitee</button>
               <button class="btn btn--solid" type="button" id="mmInvImport" title="One-time import of the 2024 sign-in sheet + 2026 invite email roster. Safe to click — refuses if any M&amp;M invitees already exist.">Import 2024 seed roster</button>
+              <button class="btn btn--solid" type="button" id="mmInvFillEmails" title="Cross-reference the F&amp;H Players directory and fill in any missing emails by name match">Fill emails from F&amp;H</button>
               <button class="btn btn--solid" type="button" id="mmInvRefresh" title="Re-pull the roster from Airtable">Refresh</button>
               <span class="mm-inv-q" id="mmInvQ"></span>
               <span class="ci__status" id="mmInvImpStatus" role="status" aria-live="polite" style="min-width:8rem;"></span>
@@ -8904,6 +8905,139 @@
         next();
       }
 
+      // ---- M&M · Fill missing emails from the F&H Players directory ----
+      // The M&M base is deliberately separate from the shared F&H base,
+      // but the same people sign up for both tournaments. When the 2024
+      // paper roster seeded M&M, ~45 people landed without an email;
+      // many of those people have a Player card on the F&H side with a
+      // real email already captured during a prior F&H signup. This
+      // button walks the F&H Players directory and PATCHes any M&M
+      // invitee whose name matches case-insensitively and whose email
+      // is currently blank. Preview modal shows every proposed update
+      // so Daryl can cancel before anything writes.
+      function _mmInvFillEmailsOpen() {
+        if (!IS_MM) return;
+        var invRows = _mmInvRows() || [];
+        var blanks = invRows.filter(function (r) { return !r.email; });
+        if (!blanks.length) {
+          alert("Every M&M invitee already has an email on file — nothing to fill.");
+          return;
+        }
+        _mmInvSetImpStatus("Reading F&H players…");
+        fetch(FH_API.url("/api/players"), { headers: { "x-admin-key": getKey() }, cache: "no-store" })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (j) {
+            _mmInvSetImpStatus("");
+            if (!j || !j.ok || !Array.isArray(j.records)) {
+              alert("Couldn't read the F&H Players directory: " + ((j && j.error) || "unknown error"));
+              return;
+            }
+            // Build name → email map from F&H players. Normalize names
+            // (lowercase, collapse whitespace) so "Kyle McConnell" matches
+            // "  kyle  mcconnell". Multiple cards sharing the name is
+            // unlikely but possible — first one with an email wins; later
+            // ones are left alone so we don't clobber an intentional
+            // choice.
+            function norm(s) { return String(s || "").trim().toLowerCase().replace(/\s+/g, " "); }
+            var fhByName = {};
+            (j.records || []).forEach(function (rec) {
+              var f = rec.fields || {};
+              var n = norm(f["Name"]);
+              var email = String(f["Email"] || "").trim();
+              if (!n || !email) return;
+              if (!fhByName[n]) fhByName[n] = email;
+            });
+            // Match M&M blanks against F&H by normalized name.
+            var proposals = [];
+            blanks.forEach(function (r) {
+              var email = fhByName[norm(r.name)];
+              if (email) proposals.push({ id: r.id, name: r.name, email: email });
+            });
+            if (!proposals.length) {
+              alert("Scanned " + blanks.length + " blank M&M invitee" + (blanks.length === 1 ? "" : "s") + " against " + (j.records.length || 0) + " F&H player card" + ((j.records.length === 1) ? "" : "s") + " — no name matches. You'll need to fill these by hand with Edit.");
+              return;
+            }
+            _mmInvFillEmailsPreview(proposals, blanks.length);
+          })
+          .catch(function () {
+            _mmInvSetImpStatus("");
+            alert("Network error reading F&H players — try again.");
+          });
+      }
+
+      function _mmInvFillEmailsPreview(proposals, blankCount) {
+        var old = document.getElementById("mmInvFillHost");
+        if (old) old.parentNode.removeChild(old);
+        var host = document.createElement("div");
+        host.id = "mmInvFillHost";
+        var rows = proposals.map(function (p) {
+          return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.email) + '</td></tr>';
+        }).join("");
+        host.innerHTML = ''
+          + '<div class="mm-inv-add-modal" role="dialog" aria-modal="true" aria-label="Fill emails preview">'
+          +   '<div class="mm-inv-add-modal__panel" style="max-width:34rem;">'
+          +     '<h3>Fill emails from F&amp;H</h3>'
+          +     '<p style="color:#2a2418;line-height:1.5;margin:0 0 0.75rem;">Found <b>' + proposals.length + '</b> F&amp;H player card' + (proposals.length === 1 ? "" : "s") + ' matching an M&amp;M invitee with no email. '
+          +       (blankCount - proposals.length) + ' of the ' + blankCount + ' blank invitees had no match and will stay blank.</p>'
+          +     '<div style="max-height:18rem;overflow-y:auto;border:1px solid var(--line);border-radius:6px;margin-bottom:0.75rem;">'
+          +       '<table style="width:100%;border-collapse:collapse;font-size:0.9rem;">'
+          +         '<thead><tr style="background:var(--paper-2);"><th style="text-align:left;padding:0.4rem 0.6rem;">Invitee</th><th style="text-align:left;padding:0.4rem 0.6rem;">Email to apply</th></tr></thead>'
+          +         '<tbody>' + rows + '</tbody>'
+          +       '</table>'
+          +     '</div>'
+          +     '<div class="mm-inv-add-modal__ft">'
+          +       '<button type="button" class="btn btn--solid" id="mmInvFillCancel">Cancel</button>'
+          +       '<button type="button" class="btn btn--primary" id="mmInvFillApply">Apply ' + proposals.length + ' update' + (proposals.length === 1 ? "" : "s") + '</button>'
+          +     '</div>'
+          +   '</div>'
+          + '</div>';
+        document.body.appendChild(host);
+        var close = function () { if (host.parentNode) host.parentNode.removeChild(host); };
+        document.getElementById("mmInvFillCancel").addEventListener("click", close);
+        host.querySelector(".mm-inv-add-modal").addEventListener("click", function (e) {
+          if (e.target === e.currentTarget) close();
+        });
+        document.getElementById("mmInvFillApply").addEventListener("click", function () {
+          close();
+          _mmInvFillEmailsApply(proposals);
+        });
+      }
+
+      function _mmInvFillEmailsApply(proposals) {
+        var btn = document.getElementById("mmInvFillEmails");
+        if (btn) { btn.disabled = true; btn.textContent = "Filling…"; }
+        var done = 0, failed = 0;
+        _mmInvSetImpStatus("0 / " + proposals.length);
+        var i = 0;
+        function next() {
+          if (i >= proposals.length) {
+            if (btn) { btn.disabled = false; btn.textContent = "Fill emails from F&H"; }
+            _mmInvSetImpStatus("Filled " + done + (failed ? (" (" + failed + " failed)") : "") + " — reloading…", failed ? "warn" : "ok");
+            try { loadRoster(); } catch (e) {}
+            setTimeout(function () { _mmInvSetImpStatus(""); }, 4000);
+            return;
+          }
+          var p = proposals[i++];
+          fetch(FH_API.url("/api/tournament-signups"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+            body: JSON.stringify({ action: "update", id: p.id, tournament: KEY, fields: { "Email": p.email } }),
+          })
+            .then(function (r) { return r.json().catch(function () { return {}; }); })
+            .then(function (j) {
+              if (j && j.ok) done++; else failed++;
+              _mmInvSetImpStatus((done + failed) + " / " + proposals.length + (failed ? (" · " + failed + " failed") : ""));
+              setTimeout(next, 150);
+            })
+            .catch(function () {
+              failed++;
+              _mmInvSetImpStatus((done + failed) + " / " + proposals.length + " · " + failed + " failed");
+              setTimeout(next, 150);
+            });
+        }
+        next();
+      }
+
       // ===================================================================
       // M&M-only: Prizes tab — inventory + recommendations library
       // ===================================================================
@@ -15299,6 +15433,8 @@
           if (mmInvAddBtn) mmInvAddBtn.addEventListener("click", _mmInvAddOpen);
           var mmInvImportBtn = document.getElementById("mmInvImport");
           if (mmInvImportBtn) mmInvImportBtn.addEventListener("click", _mmInvImportSeed);
+          var mmInvFillBtn = document.getElementById("mmInvFillEmails");
+          if (mmInvFillBtn) mmInvFillBtn.addEventListener("click", _mmInvFillEmailsOpen);
           var mmInvRefreshBtn = document.getElementById("mmInvRefresh");
           if (mmInvRefreshBtn) mmInvRefreshBtn.addEventListener("click", function () { try { loadRoster(); } catch (e) {} });
           Array.prototype.forEach.call(document.querySelectorAll('#mmInvFilters [data-mminvf]'), function (b) {
