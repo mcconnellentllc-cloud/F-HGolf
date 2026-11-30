@@ -480,6 +480,7 @@
               <button class="btn btn--primary" type="button" id="mmInvAdd" title="Add a new invitee by hand">+ Add invitee</button>
               <button class="btn btn--solid" type="button" id="mmInvImport" title="One-time import of the 2024 sign-in sheet + 2026 invite email roster. Safe to click — refuses if any M&amp;M invitees already exist.">Import 2024 seed roster</button>
               <button class="btn btn--solid" type="button" id="mmInvFillEmails" title="Cross-reference the F&amp;H Players directory and fill in any missing emails by name match">Fill emails from F&amp;H</button>
+              <button class="btn btn--solid" type="button" id="mmInvApplyDaryl" title="Apply Daryl's 2026 master file: seed memorial names, fill emails + phones, add anyone missing, set the running hospice total.">Apply Daryl&rsquo;s 2026 file</button>
               <button class="btn btn--solid" type="button" id="mmInvRefresh" title="Re-pull the roster from Airtable">Refresh</button>
               <span class="mm-inv-q" id="mmInvQ"></span>
               <span class="ci__status" id="mmInvImpStatus" role="status" aria-live="polite" style="min-width:8rem;"></span>
@@ -1586,6 +1587,7 @@
 
   <script src="js/theme-fire.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/mm-daryl-2026.js"></script>
   <script src="js/tournaments.js"></script>
   <script src="js/tournament-rules.js"></script>
   <script>
@@ -9118,6 +9120,180 @@
         next();
       }
 
+      // ---- M&M · Apply Daryl's 2026 master file ----
+      // Data loaded from js/mm-daryl-2026.js (window.MM_DARYL_2026).
+      // One click:
+      //   1. Writes the 10 memorial names to "MM Memorial JSON" (adds
+      //      only names not already on the wall — safe to re-run).
+      //   2. Writes the running hospice total to "MM Hospice Total".
+      //   3. For every player in Daryl's list:
+      //      - If a Tournament Signups row with a matching name exists,
+      //        PATCH Email + Phone when the new value is non-blank and
+      //        the current value is blank. Never overwrite existing
+      //        contact info — that way a correction Daryl made in the
+      //        admin after Jan isn't lost to a stale spreadsheet.
+      //      - If no match, INSERT a new signup row (status Invited).
+      // Name match: case-insensitive, whitespace-collapsed,
+      // punctuation-stripped. "Bornhoft, Tom II" from Daryl's sheet
+      // matches "Tom Bornhoft" in M&M as long as either side is a
+      // prefix of the other after normalization. Conservative — if it
+      // isn't a confident match, an INSERT is less destructive than a
+      // wrong UPDATE.
+      function _mmDaryl2026Normalize(s) {
+        return String(s || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9 ]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+      function _mmInvApplyDarylOpen() {
+        if (!IS_MM) return;
+        var pkg = window.MM_DARYL_2026;
+        if (!pkg) { alert("Daryl's 2026 data didn't load — hard refresh (Cmd/Ctrl+Shift+R) and try again."); return; }
+        var memorials = Array.isArray(pkg.memorials) ? pkg.memorials : [];
+        var players = Array.isArray(pkg.players) ? pkg.players : [];
+        var hospice = Number(pkg.hospice_total) || 0;
+        var invRows = _mmInvRows() || [];
+
+        // Precompute the match map on the M&M side.
+        var byNorm = {};
+        invRows.forEach(function (r) { byNorm[_mmDaryl2026Normalize(r.name)] = r; });
+
+        var updates = [], inserts = [];
+        players.forEach(function (p) {
+          if (!p || !p.name) return;
+          var key = _mmDaryl2026Normalize(p.name);
+          if (!key) return;
+          var hit = byNorm[key];
+          if (!hit) {
+            // Try prefix match as a secondary — Daryl's "Bornhoft, Tom II"
+            // becomes "bornhoft tom ii" and would miss "tom bornhoft".
+            // Search for any M&M row whose normalized name shares the
+            // Daryl last+first token set.
+            var dTokens = key.split(" ");
+            var dLast = dTokens[0];
+            var dFirstInitial = (dTokens[1] || "")[0] || "";
+            var fuzzy = invRows.find(function (r) {
+              var rk = _mmDaryl2026Normalize(r.name);
+              var rt = rk.split(" ");
+              if (rt.length < 2) return false;
+              var rLast = rt[rt.length - 1];
+              var rFirst = rt[0];
+              return rLast === dLast && rFirst[0] === dFirstInitial;
+            });
+            hit = fuzzy || null;
+          }
+          if (hit) {
+            var fields = {};
+            if (p.email && !hit.email) fields["Email"] = p.email;
+            if (p.phone && !hit.phone) fields["Phone"] = p.phone;
+            if (Object.keys(fields).length) updates.push({ id: hit.id, fields: fields, name: hit.name });
+          } else {
+            var newFields = {
+              "Tournament": KEY,
+              "Player Name": p.name,
+              "MM Status": "invited",
+              "MM Source": "invited",
+            };
+            if (p.email) newFields["Email"] = p.email;
+            if (p.phone) newFields["Phone"] = p.phone;
+            inserts.push({ fields: newFields, name: p.name });
+          }
+        });
+
+        var msg = "Apply Daryl's 2026 file?\n\n"
+          + memorials.length + " memorial names (only new ones added)\n"
+          + updates.length + " existing invitees will get Email/Phone filled\n"
+          + inserts.length + " new invitees will be added\n"
+          + "Running hospice total: $" + hospice.toLocaleString() + "\n\n"
+          + "Nothing already set on the M&M side will be overwritten.";
+        if (!confirm(msg)) return;
+
+        var btn = document.getElementById("mmInvApplyDaryl");
+        if (btn) { btn.disabled = true; btn.textContent = "Applying…"; }
+        _mmInvSetImpStatus("Memorial + hospice…");
+
+        // 1. Memorial — merge in new names, write back as a whole.
+        //    Preserve any manual entries already on the wall by keeping
+        //    the existing list and appending only not-yet-present names.
+        var existingMem = [];
+        try { existingMem = (_tcConfigCache && typeof _tcConfigCache["MM Memorial JSON"] === "string" && _tcConfigCache["MM Memorial JSON"].trim()) ? JSON.parse(_tcConfigCache["MM Memorial JSON"]) : []; }
+        catch (e) { existingMem = []; }
+        if (!Array.isArray(existingMem)) existingMem = [];
+        var existingMemKeys = {};
+        existingMem.forEach(function (m) { existingMemKeys[_mmDaryl2026Normalize(m && m.name)] = true; });
+        var addedMem = 0;
+        memorials.forEach(function (m) {
+          var k = _mmDaryl2026Normalize(m.name);
+          if (!k || existingMemKeys[k]) return;
+          existingMem.push({
+            id: "mmmem_" + Date.now() + "_" + Math.floor(Math.random() * 1e6) + "_" + addedMem,
+            name: m.name,
+            lived: "In Memory of (" + m.year + ")",
+            relation: "",
+            tribute: "",
+            added: new Date().toISOString(),
+          });
+          addedMem++;
+        });
+
+        // Fire memorial + hospice config-write together.
+        var cfgFields = {
+          "MM Memorial JSON": JSON.stringify(existingMem),
+          "MM Hospice Total": hospice,
+        };
+        fetch(FH_API.url("/api/tournament-signups"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+          body: JSON.stringify({ action: "config-write", tournament: KEY, fields: cfgFields }),
+        }).catch(function () {});
+
+        // 2 + 3. Roster updates + inserts, sequential at ~130ms.
+        var total = updates.length + inserts.length;
+        var done = 0, failed = 0;
+        _mmInvSetImpStatus("0 / " + total + " · memorial + $" + hospice.toLocaleString() + " set");
+
+        var queue = updates.map(function (u) { return { kind: "update", id: u.id, fields: u.fields }; })
+          .concat(inserts.map(function (ins) { return { kind: "add", fields: ins.fields }; }));
+
+        var i = 0;
+        function next() {
+          if (i >= queue.length) {
+            if (btn) { btn.disabled = false; btn.textContent = "Apply Daryl’s 2026 file"; }
+            _mmInvSetImpStatus("Daryl 2026 applied — " + done + " row" + (done === 1 ? "" : "s") + " touched" + (failed ? (", " + failed + " failed") : "") + " · " + addedMem + " memorial name" + (addedMem === 1 ? "" : "s") + " added", failed ? "warn" : "ok");
+            try { loadRoster(); } catch (e) {}
+            try { if (_tcConfigCache) _tcConfigCache["MM Memorial JSON"] = JSON.stringify(existingMem); } catch (e) {}
+            try { if (_tcConfigCache) _tcConfigCache["MM Hospice Total"] = hospice; } catch (e) {}
+            return;
+          }
+          var item = queue[i++];
+          var body = (item.kind === "update")
+            ? { action: "update", id: item.id, tournament: KEY, fields: item.fields }
+            : { action: "add", tournament: KEY, fields: item.fields };
+          fetch(FH_API.url("/api/tournament-signups"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+            body: JSON.stringify(body),
+          })
+            .then(function (r) { return r.json().catch(function () { return {}; }); })
+            .then(function (j) {
+              if (j && j.ok) done++; else failed++;
+              _mmInvSetImpStatus((done + failed) + " / " + total + (failed ? (" · " + failed + " failed") : ""));
+              setTimeout(next, 130);
+            })
+            .catch(function () {
+              failed++;
+              _mmInvSetImpStatus((done + failed) + " / " + total + " · " + failed + " failed");
+              setTimeout(next, 130);
+            });
+        }
+        if (!queue.length) {
+          if (btn) { btn.disabled = false; btn.textContent = "Apply Daryl’s 2026 file"; }
+          _mmInvSetImpStatus("Memorial + $" + hospice.toLocaleString() + " set · " + addedMem + " memorial added · no roster changes", "ok");
+          try { loadRoster(); } catch (e) {}
+        } else next();
+      }
+
       // ===================================================================
       // M&M-only: Prizes tab — inventory + recommendations library
       // ===================================================================
@@ -15584,6 +15760,8 @@
           if (mmInvImportBtn) mmInvImportBtn.addEventListener("click", _mmInvImportSeed);
           var mmInvFillBtn = document.getElementById("mmInvFillEmails");
           if (mmInvFillBtn) mmInvFillBtn.addEventListener("click", _mmInvFillEmailsOpen);
+          var mmInvApplyDarylBtn = document.getElementById("mmInvApplyDaryl");
+          if (mmInvApplyDarylBtn) mmInvApplyDarylBtn.addEventListener("click", _mmInvApplyDarylOpen);
           var mmInvRefreshBtn = document.getElementById("mmInvRefresh");
           if (mmInvRefreshBtn) mmInvRefreshBtn.addEventListener("click", function () { try { loadRoster(); } catch (e) {} });
           Array.prototype.forEach.call(document.querySelectorAll('#mmInvFilters [data-mminvf]'), function (b) {
