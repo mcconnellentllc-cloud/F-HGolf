@@ -156,6 +156,19 @@
           </div>
           <p class="scaffold__desc">Set the shape of this tournament in five short steps. Every field powers the rest of the workbook — Pairings, Scores, Payouts — so filling this out first saves rework later.</p>
 
+          <!-- M&M-only one-click schema bootstrap. Creates every column
+               Format writes to on the M&M base's Tournament Config +
+               Tournament Signups tables (uses MM_AIRTABLE_TOKEN's
+               schema.bases:write scope). Idempotent — safe to click
+               more than once; only missing columns are created. -->
+          <div class="mm-only mm-fmt-schema" id="fmtMMSchemaBanner" style="margin:0 0 1rem;padding:0.9rem 1rem;border:1px dashed #a9d0ac;border-radius:8px;background:#f0f7f0;display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div style="flex:1 1 20rem;color:#2a2418;font-size:0.95rem;line-height:1.4;">
+              <strong>M&amp;M Airtable setup.</strong> Add every Format column the workbook writes to on the M&amp;M base in one click &mdash; so Save format actually persists all these fields, not just the ones you added by hand.
+            </div>
+            <button type="button" class="btn btn--primary" id="fmtMMSchemaBtn">Set up M&amp;M columns</button>
+            <span class="ci__status" id="fmtMMSchemaStatus" role="status" aria-live="polite" style="min-width:8rem;"></span>
+          </div>
+
           <!-- Hybrid layout — Kyle, 2026-11: "flatten and have 'links'
                at the top." The five sections render one after another as
                one long scrollable page; the strip below is a jump-link
@@ -15094,6 +15107,50 @@
         if (fmtSave) fmtSave.addEventListener("click", function () { saveFormat(); });
         var fmtSaveTop = document.getElementById("fmtSaveTop");
         if (fmtSaveTop) fmtSaveTop.addEventListener("click", function () { saveFormat(); });
+        // M&M-only: schema bootstrap button. One click creates every
+        // Tournament Config + Tournament Signups column the admin
+        // workbook writes to, so Format save actually persists. Idempotent.
+        var fmtMMSchemaBtn = document.getElementById("fmtMMSchemaBtn");
+        if (fmtMMSchemaBtn) fmtMMSchemaBtn.addEventListener("click", function () {
+          var status = document.getElementById("fmtMMSchemaStatus");
+          if (!confirm("Create every missing Format column on the M&M base?\n\nThis touches the two tables Tournament Config + Tournament Signups. Existing columns are left alone; only missing ones are added.")) return;
+          fmtMMSchemaBtn.disabled = true;
+          fmtMMSchemaBtn.textContent = "Setting up…";
+          if (status) status.textContent = "Reading schema…";
+          fetch(FH_API.url("/api/tournament-signups"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+            body: JSON.stringify({ action: "setup-mm-schema", tournament: KEY }),
+          })
+            .then(function (r) { return r.json().catch(function () { return {}; }); })
+            .then(function (j) {
+              fmtMMSchemaBtn.disabled = false;
+              fmtMMSchemaBtn.textContent = "Set up M&M columns";
+              if (!j || !j.ok) {
+                if (status) { status.textContent = "Failed"; status.className = "ci__status is-error"; }
+                alert("Setup failed: " + ((j && j.error) || "unknown error"));
+                return;
+              }
+              var r2 = j.results || { created: [], skipped: [], failed: [] };
+              var msg = "Setup complete. "
+                + r2.created.length + " created, "
+                + r2.skipped.length + " already there, "
+                + r2.failed.length + " failed.";
+              if (status) { status.textContent = msg; status.className = "ci__status is-ok"; }
+              if (r2.failed.length) {
+                var detail = r2.failed.slice(0, 10).map(function (f) { return f.table + " · " + f.field + " — " + (f.error || "").slice(0, 100); }).join("\n");
+                alert(msg + "\n\nFailures:\n" + detail);
+              }
+              // Reload Format so the fields are visible / editable now
+              // that the columns exist.
+              try { loadFormat(true); } catch (e) {}
+            })
+            .catch(function (e) {
+              fmtMMSchemaBtn.disabled = false;
+              fmtMMSchemaBtn.textContent = "Set up M&M columns";
+              if (status) { status.textContent = "Network error"; status.className = "ci__status is-error"; }
+            });
+        });
         // Wire the Format-tab 5-step wizard (stage 1 of the redesign).
         // Idempotent — safe to call every tab open.
         try { _fmtWireStepper(); } catch (e) {}
