@@ -730,6 +730,95 @@ module.exports = async (req, res) => {
       }
     }
 
+    if (body.action === "setup-mm-schema") {
+      // One-click M&M base bootstrap: ensure the Tournament Config +
+      // Tournament Signups tables have every column the admin workbook
+      // writes to. Uses the MM_AIRTABLE_TOKEN's schema.bases:write scope
+      // via Airtable's Meta API. Idempotent — only creates columns that
+      // are missing, reports which ones were created vs skipped vs
+      // failed. Only runs when the request routed to the M&M base, so
+      // this can't accidentally reshape the shared F&H base.
+      if (_ROUTED.scope !== "mm") {
+        return res.status(400).json({ ok: false, error: "setup-mm-schema only runs on the M&M base — the tournament in the request must be an M&M Invitational." });
+      }
+      const dateOpts = { dateFormat: { name: "us" } };
+      const chkOpts = { color: "greenBright", icon: "check" };
+      const intOpts = { precision: 0 };
+      const specs = {
+        "Tournament Config": [
+          { name: "Name", type: "singleLineText" },
+          { name: "Blurb", type: "multilineText" },
+          { name: "Location", type: "singleLineText" },
+          { name: "Start Date", type: "date", options: dateOpts },
+          { name: "End Date", type: "date", options: dateOpts },
+          { name: "Reg Opens", type: "date", options: dateOpts },
+          { name: "Reg Closes", type: "date", options: dateOpts },
+          { name: "Start Time Display", type: "singleLineText" },
+          { name: "Public Slug", type: "singleLineText" },
+          { name: "Play Style", type: "singleLineText" },
+          { name: "Players Per Team", type: "number", options: intOpts },
+          { name: "Rounds", type: "number", options: intOpts },
+          { name: "Team Cap", type: "number", options: intOpts },
+          { name: "Flights", type: "number", options: intOpts },
+          { name: "Flight From", type: "singleLineText" },
+          { name: "Alternates Allowed", type: "checkbox", options: chkOpts },
+          { name: "Extra Meals Enabled", type: "checkbox", options: chkOpts },
+          { name: "Start Type", type: "singleLineText" },
+          { name: "Waves JSON", type: "multilineText" },
+          { name: "Highlights", type: "multilineText" },
+          { name: "Money JSON", type: "multilineText" },
+        ],
+        "Tournament Signups": [
+          { name: "Team Number", type: "number", options: intOpts },
+        ],
+      };
+      const metaUrl = `https://api.airtable.com/v0/meta/bases/${AIRTABLE_BASE_ID}/tables`;
+      try {
+        const listR = await fetch(metaUrl, { headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}` } });
+        if (!listR.ok) {
+          const detail = await listR.text();
+          console.error("setup-mm-schema list tables error", listR.status, detail);
+          return res.status(502).json({ ok: false, error: "Couldn't list tables on the M&M base. Check that MM_AIRTABLE_TOKEN has schema.bases:read.", detail });
+        }
+        const listData = await listR.json();
+        const tables = Array.isArray(listData.tables) ? listData.tables : [];
+        const results = { created: [], skipped: [], failed: [] };
+        const specTables = Object.keys(specs);
+        for (const tableName of specTables) {
+          const table = tables.find((t) => t.name === tableName);
+          if (!table) {
+            specs[tableName].forEach((f) => results.failed.push({ table: tableName, field: f.name, error: "Table not found on the M&M base" }));
+            continue;
+          }
+          const existingNames = new Set((table.fields || []).map((f) => f.name));
+          for (const f of specs[tableName]) {
+            if (existingNames.has(f.name)) {
+              results.skipped.push({ table: tableName, field: f.name });
+              continue;
+            }
+            const createR = await fetch(`${metaUrl}/${table.id}/fields`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}`, "Content-Type": "application/json" },
+              body: JSON.stringify(f),
+            });
+            if (createR.ok) {
+              results.created.push({ table: tableName, field: f.name });
+            } else {
+              const d = await createR.text();
+              results.failed.push({ table: tableName, field: f.name, error: d.slice(0, 500) });
+            }
+            // Airtable rate-limits writes; a short pause keeps us
+            // comfortably under the 5/sec cap for a run of ~22 fields.
+            await new Promise((r) => setTimeout(r, 220));
+          }
+        }
+        return res.status(200).json({ ok: true, results });
+      } catch (e) {
+        console.error("setup-mm-schema exception", e);
+        return res.status(500).json({ ok: false, error: "Schema setup failed: " + (e && e.message ? e.message : String(e)) });
+      }
+    }
+
     if (body.action === "config-write") {
       // Upsert a Tournament Config row keyed by the "Tournament" field.
       // Admin writes only. Body: { tournament, fields } where fields is a
