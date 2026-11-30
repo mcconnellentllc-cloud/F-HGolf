@@ -1547,6 +1547,30 @@ module.exports = async (req, res) => {
         .slice()
         .sort((a, b) => String(b.createdTime || "").localeCompare(String(a.createdTime || "")))
         .map((rec) => ({ id: rec.id, fields: rec.fields || {} }));
+
+      // M&M fall-back: if we routed to the M&M base and found nothing
+      // for this tournament, try the shared F&H base too. Covers the
+      // migration gap where Format data saved before PR #516 landed in
+      // the F&H base and the M&M base still has an empty row (or no
+      // row at all) for that tournament. Only runs on single-tournament
+      // lookups; config=all never falls back.
+      if (!wantAll && !rows.length && _ROUTED.scope === "mm" && process.env.AIRTABLE_BASE_ID && process.env.AIRTABLE_TOKEN) {
+        try {
+          const fhCfgUrl = `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${encodeURIComponent(cfgTable)}`;
+          const name = String(q.config).slice(0, 200);
+          const fallbackUrl = fhCfgUrl
+            + "?filterByFormula=" + encodeURIComponent(`{Tournament}="${name.replace(/"/g, '\\"')}"`)
+            + "&pageSize=100";
+          const fr = await fetch(fallbackUrl, { headers: { Authorization: `Bearer ${process.env.AIRTABLE_TOKEN}` } });
+          if (fr.ok) {
+            const fdata = await fr.json();
+            rows = (fdata.records || [])
+              .slice()
+              .sort((a, b) => String(b.createdTime || "").localeCompare(String(a.createdTime || "")))
+              .map((rec) => ({ id: rec.id, fields: rec.fields || {}, _fallback: "fh" }));
+          }
+        } catch (e) { /* silent — a failed fallback still returns empty */ }
+      }
       // Course-wide settings live in a "__course__" sentinel row (edited
       // from the Staff Portal's Tournaments page). Hide it from the
       // config=all listing so it never shows up as a phantom tournament.
