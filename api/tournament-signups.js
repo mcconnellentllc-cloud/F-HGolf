@@ -1554,13 +1554,18 @@ module.exports = async (req, res) => {
         .sort((a, b) => String(b.createdTime || "").localeCompare(String(a.createdTime || "")))
         .map((rec) => ({ id: rec.id, fields: rec.fields || {} }));
 
-      // M&M fall-back: if we routed to the M&M base and found nothing
-      // for this tournament, try the shared F&H base too. Covers the
-      // migration gap where Format data saved before PR #516 landed in
-      // the F&H base and the M&M base still has an empty row (or no
-      // row at all) for that tournament. Only runs on single-tournament
-      // lookups; config=all never falls back.
-      if (!wantAll && !rows.length && _ROUTED.scope === "mm" && process.env.AIRTABLE_BASE_ID && process.env.AIRTABLE_TOKEN) {
+      // M&M F&H merge: on a single-tournament lookup that routed to the
+      // M&M base, also read the shared F&H base's row (if any) and merge
+      // it into the result. M&M values WIN for any field M&M actually
+      // has; F&H fills the gaps. Covers the migration gap where Format
+      // data saved before PR #516 lives in the F&H base, AND the case
+      // where M&M has a near-empty row (only the Tournament identifier)
+      // because the operator saved on top of an Airtable schema that
+      // was still missing most columns — auto-strip dropped everything
+      // and the F&H row still has the real data.
+      //
+      // Only runs on single-tournament lookups; config=all never merges.
+      if (!wantAll && _ROUTED.scope === "mm" && process.env.AIRTABLE_BASE_ID && process.env.AIRTABLE_TOKEN) {
         try {
           const fhCfgUrl = `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${encodeURIComponent(cfgTable)}`;
           const name = String(q.config).slice(0, 200);
@@ -1570,12 +1575,31 @@ module.exports = async (req, res) => {
           const fr = await fetch(fallbackUrl, { headers: { Authorization: `Bearer ${process.env.AIRTABLE_TOKEN}` } });
           if (fr.ok) {
             const fdata = await fr.json();
-            rows = (fdata.records || [])
+            const fhRows = (fdata.records || [])
               .slice()
-              .sort((a, b) => String(b.createdTime || "").localeCompare(String(a.createdTime || "")))
-              .map((rec) => ({ id: rec.id, fields: rec.fields || {}, _fallback: "fh" }));
+              .sort((a, b) => String(b.createdTime || "").localeCompare(String(a.createdTime || "")));
+            if (fhRows.length) {
+              const fhFields = fhRows[0].fields || {};
+              if (!rows.length) {
+                // No M&M row at all — return the F&H row wholesale.
+                rows = [{ id: fhRows[0].id, fields: fhFields, _fallback: "fh" }];
+              } else {
+                // M&M row exists. Merge missing fields from F&H in.
+                const mm = rows[0];
+                const merged = {};
+                Object.keys(fhFields).forEach((k) => { merged[k] = fhFields[k]; });
+                Object.keys(mm.fields || {}).forEach((k) => {
+                  const v = mm.fields[k];
+                  // Treat blank-string / null / undefined as "not present"
+                  // so the F&H value fills it. Zero and false are real
+                  // values — pass through.
+                  if (v !== "" && v !== null && v !== undefined) merged[k] = v;
+                });
+                rows[0] = { id: mm.id, fields: merged, _fallback: "fh-merge" };
+              }
+            }
           }
-        } catch (e) { /* silent — a failed fallback still returns empty */ }
+        } catch (e) { /* silent — a failed merge still returns whatever we had */ }
       }
       // Course-wide settings live in a "__course__" sentinel row (edited
       // from the Staff Portal's Tournaments page). Hide it from the
