@@ -819,7 +819,13 @@ module.exports = async (req, res) => {
         let working = { ...merged };
         let lastDetail = "";
         let savedRec = null;
-        for (let attempt = 0; attempt < 8; attempt++) {
+        // Format payload carries 30+ fields. When a brand-new base is
+        // being filled out (M&M's dedicated Tournament Config in its
+        // own Airtable base, 2026-11), many of those fields don't
+        // exist yet — we need enough retries to strip every one of
+        // them in turn. 60 covers every realistic Format field count
+        // with room to spare.
+        for (let attempt = 0; attempt < 60; attempt++) {
           const write = existing
             ? { method: "PATCH", url: `${cfgUrl}/${existing.id}`, body: JSON.stringify({ fields: working, typecast: true }) }
             : { method: "POST", url: cfgUrl, body: JSON.stringify({ records: [{ fields: working }], typecast: true }) };
@@ -863,7 +869,7 @@ module.exports = async (req, res) => {
         }
         if (!savedRec) {
           console.error("config write exhausted retries", lastDetail);
-          return res.status(502).json({ ok: false, error: "Could not save the config after 8 retry attempts.", detail: lastDetail });
+          return res.status(502).json({ ok: false, error: "Could not save the config after 60 retry attempts.", detail: lastDetail });
         }
         const payload = { ok: true, id: savedRec.id, fields: savedRec.fields || merged };
         if (stripped.size) payload.warning = "Saved without " + [...stripped].join(", ") + " (add those fields on the Tournament Config table to store them).";
